@@ -334,6 +334,19 @@ If WITH-DAY-IN-WEEK-P, return 'mardi 25 août 2023' or similar
 ;; at exit could hang at the same place.
 ;; If confirmed, fix: a last `kill-emacs-hook' function that hands the clipboard
 ;; over to Windows before the C shutdown.
+;;
+;; Update (2026-12-05): during the freeze of 2026-12-04, copy/paste was ALSO
+;; blocked in every other Windows application. So Emacs itself was holding the
+;; clipboard open, not waiting for another program. Emacs 30 source
+;; (src/w32select.c) fits: at exit, `term_w32select' destroys the clipboard
+;; owner window, which triggers WM_RENDERALLFORMATS -> `render_all', which does
+;; OpenClipboard, runs Lisp code conversion, then CloseClipboard. A hang in
+;; between blocks the clipboard system-wide until Emacs is killed.
+;; Fix below: `my-init--clipboard-handover-at-exit' (kill-emacs-hook, depth 90)
+;; gives Emacs's clipboard text to PowerShell `Set-Clipboard'; Emacs then no
+;; longer owns the clipboard and `render_all' is never called. Its outcome is
+;; logged as a "clipboard handover: ..." line. If freezes continue with that
+;; line reporting success, the hypothesis is wrong.
 
 (my-init--with-duration-measured-section
  t
@@ -377,6 +390,82 @@ hooks added later (org-persist, projectile...) are covered too."
                100)))
 
  (advice-add 'kill-emacs :before #'my-init--exit-log-before-kill-emacs)
+
+ ;; Clipboard handover at exit (Windows GUI only): see the 2026-12-05 notes
+ ;; above. Emacs gives its clipboard text to PowerShell, so that the C
+ ;; shutdown has nothing left to render.
+
+ (defvar *my-init--clipboard-handover-timeout* 5
+   "Seconds to wait for PowerShell to take over the clipboard at exit.")
+
+ (defun my-init--emacs-owns-clipboard-p ()
+   "Return non-nil if Emacs currently owns the Windows clipboard text.
+`w32-get-clipboard-data' returns nil when the text on the clipboard is
+Emacs's own (still waiting for delayed rendering), and also when the
+clipboard holds no text: the targets tell these two cases apart."
+   (and (fboundp 'w32-get-clipboard-data)
+        (fboundp 'w32-selection-targets)
+        (null (w32-get-clipboard-data))
+        (let ((targets (w32-selection-targets 'CLIPBOARD)))
+          (and targets
+               (seq-some (lambda (target)
+                           (memq target '(STRING UTF8_STRING OEM_STRING)))
+                         targets)))))
+
+ (defun my-init--clipboard-handover-at-exit ()
+   "If Emacs owns the clipboard, hand its text over to Windows through PowerShell.
+Run from `kill-emacs-hook', so that Emacs no longer owns the clipboard when
+its C shutdown would otherwise render it (`render_all' in w32select.c, which
+can hang while holding the clipboard open and so block it for every
+application). The text is written to a temporary file read by PowerShell
+`Set-Clipboard'. PowerShell runs asynchronously and Emacs waits with
+`read-event', so that it keeps dispatching its window messages, which the
+clipboard takeover needs (a synchronous `call-process' would deadlock). Gives
+up after `*my-init--clipboard-handover-timeout*' seconds. Never signals."
+   (condition-case err
+       (if (not (my-init--emacs-owns-clipboard-p))
+           (my-init--exit-log "clipboard handover: Emacs does not own the clipboard")
+         (let ((text (or gui--last-selected-text-clipboard
+                         (car kill-ring))))
+           (if (or (not (stringp text)) (string-empty-p text))
+               (my-init--exit-log "clipboard handover: no text to hand over")
+             (let* ((temp-file (make-temp-file "emacs-clipboard-" nil ".txt"))
+                    (windows-file (replace-regexp-in-string "/" "\\\\" temp-file))
+                    (ps-command (format "Set-Clipboard -Value ([IO.File]::ReadAllText('%s', [Text.Encoding]::UTF8))"
+                                        (replace-regexp-in-string "'" "''" windows-file t t)))
+                    (start (float-time))
+                    process)
+               (let ((coding-system-for-write 'utf-8-dos))
+                 (write-region (string-replace "\0" "\\0" (substring-no-properties text))
+                               nil temp-file nil 'silent))
+               (setq process (make-process
+                              :name "clipboard-handover"
+                              :command (list "powershell.exe" "-NoProfile" "-NonInteractive"
+                                             "-Command" ps-command)
+                              :connection-type 'pipe
+                              :noquery t))
+               ;; Wait with `read-event', not `accept-process-output': Emacs
+               ;; dispatches window messages (here WM_DESTROYCLIPBOARD, which
+               ;; Set-Clipboard waits for) only while it also waits for
+               ;; keyboard input (`sys_select' in w32proc.c). A keystroke read
+               ;; here is lost, which does not matter at exit.
+               (while (and (process-live-p process)
+                           (< (- (float-time) start) *my-init--clipboard-handover-timeout*))
+                 (read-event nil nil 0.1))
+               (if (process-live-p process)
+                   (progn (delete-process process)
+                          (my-init--exit-log "clipboard handover: TIMEOUT after %.1f s, PowerShell killed"
+                                             (- (float-time) start)))
+                 (my-init--exit-log "clipboard handover: PowerShell exit %S in %.1f s; Emacs owns clipboard: %S"
+                                    (process-exit-status process)
+                                    (- (float-time) start)
+                                    (and (my-init--emacs-owns-clipboard-p) t)))
+               (ignore-errors (delete-file temp-file))))))
+     (error (my-init--exit-log "clipboard handover: error %S" err))))
+
+ (when (and *my-init--windows-p* (fboundp 'w32-get-clipboard-data))
+   ;; depth 90: after the other hooks, before the "all hooks done" log line
+   (add-hook 'kill-emacs-hook #'my-init--clipboard-handover-at-exit 90))
 
  ) ; end of init section
 
