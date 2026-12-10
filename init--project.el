@@ -43,11 +43,38 @@
    
    (setq projectile-completion-system 'ivy)
    (setq projectile-indexing-method 'native)
-   (setq projectile-enable-caching t)
+   (setq projectile-enable-caching 'persistent) ; since projectile 2.9.0, t = in-memory only (lost at restart)
    (setq projectile-auto-update-cache nil) ; to avoid intempestive index refreshing
    (setq projectile-file-exists-remote-cache-expire nil) ; idem
    (setq projectile-files-cache-expire nil)              ; idem
    ;; (add-to-list 'projectile-globally-ignored-files "*.el~") ;; en fait, à mettre dans .gitignore --
+
+   ;; Native indexing walks the tree in Emacs Lisp: ~43 s for ~20k files
+   ;; on Windows (whole Dropbox).  For projects that are NOT under a VCS,
+   ;; use ripgrep (hybrid indexing: rg lists the files, honouring each
+   ;; nested repo's .gitignore, then projectile applies its own ignore
+   ;; rules incl. .projectile) => ~1 s.  Git projects keep native
+   ;; indexing, so gitignored files (e.g. personal--*.el) stay findable.
+   ;; Works on Windows and Linux; falls back to native if rg is absent.
+   (defvar *my-init--projectile-rg-program* (executable-find "rg")
+     "Path to ripgrep, used to index non-VCS projectile projects.")
+   (unless (my-init--file-exists-p *my-init--projectile-rg-program*)
+     (my-init--warning "ripgrep (rg) not found: non-VCS projectile projects will use slow native indexing"))
+   (defun my-init--projectile-project-files-via-rg (orig-fun project-root)
+     "Around advice for `projectile-project-files' (ORIG-FUN, PROJECT-ROOT).
+Index non-VCS projects with ripgrep (hybrid method) when rg is available."
+     (if (and (my-init--file-exists-p *my-init--projectile-rg-program*)
+              (eq (projectile-project-vcs project-root) 'none))
+         (let ((projectile-indexing-method 'hybrid)
+               ;; --path-separator /: rg.exe prints backslashes on Windows,
+               ;; which .projectile rules (written with /) would not match
+               (projectile-generic-command
+                (concat (shell-quote-argument *my-init--projectile-rg-program*)
+                        " --files --hidden --null --path-separator / -g !.git/")))
+           (funcall orig-fun project-root))
+       (funcall orig-fun project-root)))
+   (advice-add 'projectile-project-files :around #'my-init--projectile-project-files-via-rg)
+
    (projectile-mode 1)) ; end of use-package
 
  ) ; end of init section
@@ -94,8 +121,11 @@
            1)))) ; end of use-package
  
  ;; problem: counsel-projectile-find-dir and counsel-projectile-find-file
- ;; systematically regenerate cache
- ;; to avoid this behaviour, we override a function:
+ ;; systematically regenerate cache: `projectile-maybe-invalidate-cache'
+ ;; also invalidates whenever .projectile is newer than the cache (and
+ ;; Dropbox sync touches its mtime).
+ ;; to avoid this behaviour, we override these functions so that only an
+ ;; explicit prefix argument (C-u C-c p f / C-u C-c p d) rebuilds the cache:
  (with-eval-after-load 'counsel-projectile
    (defun counsel-projectile-find-dir (&optional arg)
      "Browse directories in project."
@@ -103,7 +133,7 @@
      (if (and (eq projectile-require-project-root 'prompt)
               (not (projectile-project-p)))
          (counsel-projectile-find-dir-action-switch-project)
-       (when nil (projectile-maybe-invalidate-cache arg))
+       (when arg (projectile-invalidate-cache nil))
        (ivy-read (projectile-prepend-project-name "Find dir: ")
                  (counsel-projectile--project-directories)
                  :require-match t
@@ -116,7 +146,7 @@
      (if (and (eq projectile-require-project-root 'prompt)
               (not (projectile-project-p)))
          (counsel-projectile-find-file-action-switch-project)
-       (when nil (projectile-maybe-invalidate-cache arg))
+       (when arg (projectile-invalidate-cache nil))
        (let* ((project-files (projectile-current-project-files))
               (files (and dwim (projectile-select-files project-files))))
          (ivy-read (projectile-prepend-project-name "Find file: ")
