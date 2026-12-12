@@ -664,6 +664,9 @@ From here, you can also copy images from the book with the C keyboard shortcut
  (add-hook 'markdown-mode-hook
            (lambda ()
              (add-hook 'before-save-hook #'my/markdown-align-all-tables nil t)
+             ;; same bold color as in org-mode (see org-emphasis-alist in init--org.el):
+             (set-face-attribute 'markdown-bold-face nil
+                                 :foreground (if (my-init--dark-background-p) "yellow" "blue"))
              (when (my-init--dark-background-p)
                (set-face-attribute 'markdown-pre-face nil :foreground "#FF69B4" :weight 'bold)
                (set-face-attribute 'markdown-inline-code-face nil :foreground "#FF69B4" :weight 'bold))))
