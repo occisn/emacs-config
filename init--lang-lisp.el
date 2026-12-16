@@ -1222,7 +1222,7 @@ Works from file buffers (using buffer-file-name) and dired buffers
 
  (defun my/slime-repl--source-path-of-package (pkg-name)
    "Ask the inferior Lisp for a source-file pathname of any definition in PKG-NAME.
-PKG-NAME is an Emacs Lisp string naming a CL package (e.g. \"CENTAURE\").
+PKG-NAME is an Emacs Lisp string naming a CL package (e.g. \"MY-PACKAGE\").
 Iterates symbols home to the package and queries
 `sb-introspect:find-definition-sources-by-name' across a few definition
 kinds (function, generic-function, macro, variable, class), returning
@@ -1281,7 +1281,7 @@ Returns nil if BUFFER is not live, not in `lisp-mode', or has no
 
  (defun my/slime-repl--find-lisp-buffer-for-package (target-pkg)
    "Return an open lisp-mode buffer whose `(in-package ...)' matches TARGET-PKG.
-TARGET-PKG is an already-upcased elisp string like \"CENTAURE\".
+TARGET-PKG is an already-upcased elisp string like \"MY-PACKAGE\".
 Scans `(buffer-list)' in order (MRU); returns the first match, or nil.
 \(v1 as of 2026-04-23)"
    (cl-loop for buf in (buffer-list)
@@ -1300,7 +1300,7 @@ REPL's current package, then walk upward from that file to the nearest
 `.asd' (via `my/asdf-system-name-from-directory').  The package is used
 purely as a key — the system name is *never* derived textually from it,
 so this works when package and system names differ (e.g. package
-`CENTAURE' lives in system `cl-centaure-9').
+`MY-PACKAGE' lives in system `my-system').
 
 Plan A (preferred): query the live Lisp via `sb-introspect' for the
 source pathname of any definition in that package.  Works even when no
