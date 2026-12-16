@@ -731,6 +731,52 @@ Markdown counterpart of `my/org-copy-link-or-inline-code-or-verbatim-or-block':
       (kill-new it)
       (message "Ready to be yanked: %s" it))))
 
+ ;; mdview: see mdview/ in this repository; installed on each machine by mdview/install.sh
+
+ (defun my-init--mdview-command ()
+   "Return the command launching mdview, as a list, or nil if not installed."
+   (if *my-init--windows-p*
+       (let ((python (expand-file-name "mdview/venv/Scripts/python.exe"
+                                       (getenv "LOCALAPPDATA")))
+             (script (and *emacs-config-directory*
+                          (expand-file-name "mdview/mdview.py" *emacs-config-directory*))))
+         (when (and (my-init--file-exists-p python)
+                    (my-init--file-exists-p script))
+           (list python script)))
+     (let ((launcher (executable-find "mdview")))
+       (when launcher
+         (list launcher)))))
+
+ (unless (my-init--mdview-command)
+   (my-init--warning "!! mdview is not installed (run mdview/install.sh from WSL)"))
+
+ (defun my/markdown-preview-in-browser ()
+   "Open the current Markdown file in the browser, rendered like GitHub.
+In dired, open the file or directory at point.  Links between Markdown
+files can be followed, and the page reloads when the file is saved.
+Relies on mdview."
+   (interactive)
+   (let ((command (or (my-init--mdview-command)
+                      (error "mdview is not installed (run mdview/install.sh from WSL)")))
+         (file (if (derived-mode-p 'dired-mode)
+                   (dired-get-file-for-visit)
+                 (or buffer-file-name
+                     (error "This buffer does not visit a file"))))
+         (output (generate-new-buffer " *mdview*")))
+     (when (and buffer-file-name (buffer-modified-p))
+       (message "Unsaved changes are not shown until the file is saved"))
+     (make-process
+      :name "mdview"
+      :buffer output
+      :command (append command (list (expand-file-name file)))
+      :noquery t
+      :sentinel (lambda (process _event)
+                  (when (memq (process-status process) '(exit signal))
+                    (unless (zerop (process-exit-status process))
+                      (message "%s" (with-current-buffer (process-buffer process)
+                                      (string-trim (buffer-string)))))
+                    (kill-buffer (process-buffer process)))))))
+
  (defhydra hydra-markdown (:exit t :hint nil)
    "
 ^Markdown hydra:
@@ -738,6 +784,7 @@ Markdown counterpart of `my/org-copy-link-or-inline-code-or-verbatim-or-block':
 
 preview in emacs (eww) : C-c C-c l
 preview in browser : C-c C-c p
+[v] : view in browser like GitHub, with links (mdview)
 
 M-x my/md-convert-region-to-anchor-and-kill 
 
@@ -747,6 +794,7 @@ M-x markdown-table-align (modifies buffer)
 
 (end)
 "
+   ("v" #'my/markdown-preview-in-browser)
    ("3" #'my/markdown-region-to-org-clipboard)
    )
  
