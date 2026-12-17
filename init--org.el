@@ -827,7 +827,7 @@ Links: C-c C-l to create or edit [ [file:abc][name] ], [ [myimage.png] ]
 Abbrev: C-_, C-q SPACE, M-x unexpand-abbrev
 Table: C-c } to see raw/col # | C-c C-c to update (in TBLFM) |  org-table-export pour exporter une table en CSV | M-S-RIGHT to insert column
 Appearance : [v] olivetti-mode
-[e] : import/export
+[e] : import/export | [p] : view in browser like GitHub, with links (mdview)
 Agenda: C-c a a || C-c a 1 pour custom ; et C-a t pour tasks
 LaTeX fragments: C-c C-x C-l (org-toggle-latex-fragment)
 Web site: [s]witch between FR and EN org files"
@@ -838,6 +838,7 @@ Web site: [s]witch between FR and EN org files"
    ("h" #'my/org-occur-and-hide-content)
    ("n" #'org-narrow-to-subtree)
    ("o" #'org-occur)
+   ("p" #'my/markdown-preview-in-browser)
    ("s" #'my/switch-between-language-org-files)
    ("v" #'olivetti-mode)
    ("w" #'widen)

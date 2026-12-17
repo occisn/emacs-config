@@ -751,8 +751,8 @@ Markdown counterpart of `my/org-copy-link-or-inline-code-or-verbatim-or-block':
    (my-init--warning "!! mdview is not installed (run mdview/install.sh from WSL)"))
 
  (defun my/markdown-preview-in-browser ()
-   "Open the current Markdown file in the browser, rendered like GitHub.
-In dired, open the file or directory at point.  Links between Markdown
+   "Open the current Markdown or Org file in the browser, rendered like GitHub.
+In dired, open the file or directory at point.  Links between these
 files can be followed, and the page reloads when the file is saved.
 Relies on mdview."
    (interactive)

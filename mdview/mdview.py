@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""mdview: read local Markdown files in the browser, rendered like GitHub.
+"""mdview: read local Markdown and Org files in the browser, like on GitHub.
 
-One small web server, bound to 127.0.0.1, renders any .md file designated by
-its full path: http://localhost:8765/full/path/to/file.md
+One small web server, bound to 127.0.0.1, renders any .md or .org file designated
+by its full path: http://localhost:8765/full/path/to/file.md
 See README.md for usage and for the security model.
 """
 
@@ -31,11 +31,15 @@ from pygments.formatters import HtmlFormatter
 from pygments.lexers import get_lexer_by_name
 from pygments.util import ClassNotFound
 
+import orgmode
+
 DEFAULT_PORT = 8765
 HERE = Path(__file__).resolve().parent
 LOG_FILE = Path.home() / ".cache" / "mdview.log"
 
 MARKDOWN_SUFFIXES = {".md", ".markdown"}
+ORG_SUFFIXES = {".org"}
+DOCUMENT_SUFFIXES = MARKDOWN_SUFFIXES | ORG_SUFFIXES
 IMAGE_TYPES = {
     ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg",
     ".gif": "image/gif", ".svg": "image/svg+xml", ".webp": "image/webp",
@@ -97,7 +101,7 @@ def is_served_file(path):
     """Tell whether PATH has a type we accept to serve.
 
     Symbolic links are resolved first, so that 'notes.md -> .env' is refused."""
-    suffixes = MARKDOWN_SUFFIXES | IMAGE_TYPES.keys()
+    suffixes = DOCUMENT_SUFFIXES | IMAGE_TYPES.keys()
     return (path.suffix.lower() in suffixes
             and on_disk(path).resolve().suffix.lower() in suffixes)
 
@@ -276,7 +280,17 @@ def render_markdown(text, folder=None):
         front = f"```yaml\n{match.group(1)}```\n\n"
         text = text[match.end():]
     md = make_parser()
-    tokens = md.parse(front + text)
+    return render_tokens(md, md.parse(front + text), folder)
+
+
+def render_org(text, folder=None):
+    """Return the HTML of Org TEXT, from a file located in FOLDER."""
+    tokens = orgmode.parse(text.replace("\r\n", "\n"), slugify)
+    return render_tokens(make_parser(), tokens, folder)
+
+
+def render_tokens(md, tokens, folder):
+    """Return the HTML of TOKENS, with the features common to all formats."""
     add_heading_anchors(tokens)
     add_task_lists(tokens)
     add_alerts(tokens)
@@ -301,11 +315,17 @@ body { margin: 0; background: #ffffff; }
 .markdown-body .task-list-item { list-style: none; }
 .markdown-body .task-list-item > input,
 .markdown-body .task-list-item > p > input { margin: 0 .2em .25em -1.4em; }
+.org-todo { color: #d1242f; }
+.org-done { color: #1a7f37; }
+.org-tag, .org-date { font-size: 85%; font-weight: normal; color: #59636e; }
 .markdown-body .markdown-alert-title { display: block; margin-bottom: 8px; }
 @media (prefers-color-scheme: dark) {
   body { background: #0d1117; }
   .breadcrumb { border-color: #3d444d; color: #9198a1; }
   .breadcrumb a { color: #4493f8; }
+  .org-todo { color: #f85149; }
+  .org-done { color: #3fb950; }
+  .org-tag, .org-date { color: #9198a1; }
 }
 """
 
@@ -379,7 +399,7 @@ def make_page(title, path, body, nonce, version=None):
 
 
 def render_directory(path):
-    """Return the HTML listing subfolders, Markdown files and images of PATH."""
+    """Return the HTML listing subfolders, documents and images of PATH."""
     folders, files = [], []
     with os.scandir(on_disk(path)) as entries:
         for entry in entries:
@@ -395,7 +415,7 @@ def render_directory(path):
         for name in sorted(names, key=str.casefold):
             rows.append(f'<li>{icon} <a href="{path_to_url(path / name)}">'
                         f"{html.escape(name)}</a></li>")
-    listing = "\n".join(rows) or "<li>No folder, Markdown file or image.</li>"
+    listing = "\n".join(rows) or "<li>No folder, document or image.</li>"
     return (f"<h2>{html.escape(path.name or '/')}</h2>\n"
             f'<ul style="list-style: none; padding-left: 0">{listing}</ul>')
 
@@ -405,7 +425,9 @@ def file_version(path):
 
 
 def code_version():
-    return str(Path(__file__).stat().st_mtime_ns)
+    """Identify the current source code, to replace outdated servers."""
+    return " ".join(str((HERE / name).stat().st_mtime_ns)
+                    for name in ("mdview.py", "orgmode.py"))
 
 
 # ===== SERVER =====
@@ -504,15 +526,17 @@ class Handler(BaseHTTPRequestHandler):
                                 render_directory(path))
             elif not is_served_file(path):
                 self.reply_error(
-                    403, path, "Only Markdown files and images are served")
+                    403, path, "Only Markdown files, Org files and images are served")
             elif not on_disk(path).is_file():
                 self.reply_error(404, path, "File not found")
-            elif path.suffix.lower() in MARKDOWN_SUFFIXES:
+            elif path.suffix.lower() in DOCUMENT_SUFFIXES:
                 # version first: a change while reading then triggers a reload
                 version = file_version(path)
                 text = on_disk(path).read_text("utf-8-sig", errors="replace")
+                render = (render_org if path.suffix.lower() in ORG_SUFFIXES
+                          else render_markdown)
                 self.reply_page(200, path.name, path,
-                                render_markdown(text, path.parent), version)
+                                render(text, path.parent), version)
             else:
                 self.reply(200, IMAGE_TYPES[path.suffix.lower()],
                            on_disk(path).read_bytes())
@@ -570,7 +594,7 @@ def stop_server(port):
 def ensure_server(port):
     """Start the server in the background unless it already runs.
 
-    A server started from an older mdview.py is replaced."""
+    A server started from older source code is replaced."""
     running = ping(port)
     if running:
         if running["code"] == code_version():
@@ -594,7 +618,7 @@ def ensure_server(port):
 
 def main():
     parser = argparse.ArgumentParser(
-        prog="mdview", description="Read Markdown files in the browser.")
+        prog="mdview", description="Read Markdown and Org files in the browser.")
     parser.add_argument("paths", nargs="*", metavar="PATH",
                         help="file or folder, as a WSL or Windows path "
                              "(default: current folder)")
@@ -627,7 +651,7 @@ def main():
         if not on_disk(path).exists():
             sys.exit(f"mdview: no such file or folder: {path}")
         if not on_disk(path).is_dir() and not is_served_file(path):
-            sys.exit(f"mdview: not a Markdown file or an image: {path}")
+            sys.exit(f"mdview: not a Markdown file, an Org file or an image: {path}")
         targets.append(path)
     ensure_server(args.port)
     for path in targets:
