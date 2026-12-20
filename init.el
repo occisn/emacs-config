@@ -1120,15 +1120,28 @@ Shall be used in the 'config' section of each package."
    ;; .h files → c-mode (must be set before first open)
    (add-to-list 'auto-mode-alist '("\\.h\\'" . c-mode))
 
+   (defvar *my-init--lang-c-loaded-p* nil
+     "Non-nil once init--lang-c.el has been loaded.")
+
+   (defun my-init--ensure-lang-c-loaded ()
+     "Load init--lang-c.el unless already done."
+     (unless *my-init--lang-c-loaded-p*
+       (load (file-name-sans-extension (concat init-dir "init--lang-c.el")) nil nil nil t)
+       (setq *my-init--lang-c-loaded-p* t)
+       (remove-hook 'c-mode-hook #'my-init--load-lang-c)
+       (remove-hook 'c-ts-mode-hook #'my-init--load-lang-c)))
+
    (defun my-init--load-lang-c ()
-     (load (file-name-sans-extension (concat init-dir "init--lang-c.el")) nil nil nil t)
-     (remove-hook 'c-mode-hook #'my-init--load-lang-c)
-     (remove-hook 'c-ts-mode-hook #'my-init--load-lang-c)
+     "Load the C module on first use, then run the hooks it has added."
+     (my-init--ensure-lang-c-loaded)
      (run-hooks (derived-mode-hook-name major-mode)))
    (add-hook 'c-mode-hook #'my-init--load-lang-c)
    (add-hook 'c-ts-mode-hook #'my-init--load-lang-c)
 
    (defun my-init--load-lang-cpp ()
+     "Load the C++ module on first use, then run the hooks it has added."
+     ;; init--lang-cpp.el uses functions defined in init--lang-c.el
+     (my-init--ensure-lang-c-loaded)
      (load (file-name-sans-extension (concat init-dir "init--lang-cpp.el")) nil nil nil t)
      (remove-hook 'c++-mode-hook #'my-init--load-lang-cpp)
      (remove-hook 'c++-ts-mode-hook #'my-init--load-lang-cpp)
