@@ -69,6 +69,11 @@
      (my-init--warning "!! gs (Ghostscript) not found in PATH")))
  ;; To check: (executable-find doc-view-dvipdf-program)
  ;; do not seem to work on pro1 computer (2025-12-07)
+
+ ;; Resolution of rendered pages, in dpi (default 100 is blurry, since pages are
+ ;; then scaled to `doc-view-image-width'). Higher is sharper but slower to convert.
+ ;; Documents already in cache keep their old resolution: M-x doc-view-clear-cache
+ (setq doc-view-resolution 200)
  
  ;; Python:
  ;; It is necessary for unoconv
