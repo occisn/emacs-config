@@ -800,6 +800,56 @@ With prefix argument NO-TOC, suppress table of contents."
 
  (add-hook 'org-mode-hook 'my-org-fontify-dollar-words)
 
+ ;; Rainbow "ultrathink", as in Claude Code:
+ (defconst *my-org-ultrathink-colors*
+   '(("u" "#eb5f57" "#b64633")
+     ("l" "#f58b57" "#b0522a")
+     ("t" "#fac35f" "#a65d18")
+     ("r" "#91c882" "#946609")
+     ("a" "#82aadc" "#677a18")
+     ("t" "#9b82c8" "#0b8636")
+     ("h" "#c882b4" "#1f789b")
+     ("i" "#eb5f57" "#4a6bb8")
+     ("n" "#f58b57" "#675eb5")
+     ("k" "#fac35f" "#9e568c"))
+   "Letters of `ultrathink', each with its color on dark and on light background.")
+
+ (defun my-org--ultrathink-face (index)
+   "Return the name of the face of the letter number INDEX (from 1) of `ultrathink'."
+   (intern (format "my-org-ultrathink-%d" index)))
+
+ ;; One face per letter, so that colors follow a change of theme:
+ (cl-loop for (letter dark light) in *my-org-ultrathink-colors*
+          for index from 1
+          do (custom-declare-face
+              (my-org--ultrathink-face index)
+              `((((background dark)) :foreground ,dark)
+                (t :foreground ,light))
+              (format "Face for letter %d (%s) of `ultrathink' in org-mode." index letter)
+              :group 'org-faces))
+
+ (defun my-org--match-ultrathink (limit)
+   "Search for the word `ultrathink' up to LIMIT, whatever its case.
+Each letter is a group of the match."
+   (let ((case-fold-search t))
+     (re-search-forward
+      (concat "\\<"
+              (mapconcat (lambda (entry) (format "\\(%s\\)" (car entry)))
+                         *my-org-ultrathink-colors* "")
+              "\\>")
+      limit t)))
+
+ (defun my-org-fontify-ultrathink ()
+   "Display the word `ultrathink' in rainbow colors in org-mode."
+   (font-lock-add-keywords
+    nil
+    (list (cons #'my-org--match-ultrathink
+                (cl-loop for index from 1 to (length *my-org-ultrathink-colors*)
+                         collect `(,index ',(my-org--ultrathink-face index) prepend))))
+    'append)) ; after org's own keywords, to be visible in headlines, bold, etc.
+
+ (add-hook 'org-mode-hook 'my-org-fontify-ultrathink)
+
  (defhydra hydra-org-mode (:exit t :hint nil)
    "
 ^Org-mode hydra:
