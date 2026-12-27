@@ -111,12 +111,21 @@ Index non-VCS projects with ripgrep (hybrid method) when rg is available."
    ;; see https://github.com/ericdanan/counsel-projectile/issues/58
 
    ;; for C-c p f, addition of "open dired for the directory of the file"
+   (defun my-init--counsel-projectile-find-file-action-dired (file)
+     "Open dired on the directory of FILE, with cursor on FILE.
+FILE is relative to the project root.
+`dired' reuses an existing buffer without refreshing it, so a recently
+created file may be missing from the listing: in that case, refresh and
+try again."
+     (let ((full-path (projectile-expand-root file)))
+       (dired (file-name-directory full-path))
+       (unless (dired-goto-file full-path)
+         (revert-buffer)
+         (unless (dired-goto-file full-path)
+           (my-init--message2 "File not found in dired: %s" full-path)))))
    (counsel-projectile-modify-action
     'counsel-projectile-find-file-action
-    '((add ("d" (lambda (file)
-                  (dired (file-name-directory (projectile-expand-root file)))
-                  (dired-goto-file (projectile-expand-root file))       
-                  )
+    '((add ("d" my-init--counsel-projectile-find-file-action-dired
             "open in dired")
            1)))) ; end of use-package
  
