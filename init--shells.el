@@ -365,8 +365,11 @@ the same directory, the first one in alphabetical order wins."
    "Ask for an optional Claude session name and return the `claude' command line.
 The prompt is pre-filled with `my-init--claude-default-session-name' for DIR,
 when such a default exists; clear it to get no name.
-An empty answer gives plain \"claude\"; otherwise \"claude --name '<name>'\",
-with the name POSIX single-quoted for bash.  The result is meant to be
+The session is started with Remote Control enabled, so that it can also be
+followed from claude.ai/code or the mobile app.
+An empty answer gives \"claude --remote-control\"; otherwise
+\"claude --name '<name>' --remote-control '<name>'\", with the name POSIX
+single-quoted for bash.  The result is meant to be
 embedded in a `bash -c' string passed through wt.exe, which treats `;' as
 its own subcommand separator (even inside quotes) and mangles double
 quotes, so names containing either are refused."
@@ -374,11 +377,12 @@ quotes, so names containing either are refused."
                 (read-string "Claude session name (empty for none): "
                              (my-init--claude-default-session-name dir)))))
      (cond
-      ((string-empty-p name) "claude")
+      ((string-empty-p name) "claude --remote-control")
       ((string-match-p "[;\"]" name)
        (user-error "Session name must not contain `;' or `\"' (Windows Terminal would mangle it)"))
-      (t (format "claude --name '%s'"
-                 (replace-regexp-in-string "'" "'\\\\''" name))))))
+      (t (let ((quoted-name (replace-regexp-in-string "'" "'\\\\''" name)))
+           (format "claude --name '%s' --remote-control '%s'"
+                   quoted-name quoted-name))))))
 
  ;; === wsl bash (Windows only: launching WSL from Windows Emacs)
 
@@ -455,7 +459,8 @@ The tab starts in the directory of the current buffer (or of the dired
 buffer), like `my/open-wsl-shell-in-wt-tab'.  Bash is login+interactive
 so that ~/.local/bin (where `claude' lives) is on PATH.  When `claude'
 exits, the tab falls back to an interactive bash instead of closing.
-Prompts for an optional session name, passed as `claude --name'."
+Prompts for an optional session name, passed as `claude --name'.
+Remote Control is enabled in the session."
    (interactive)
    (let* ((dir (if (or (buffer-file-name) (derived-mode-p 'dired-mode))
                    (file-name-directory (or (buffer-file-name) default-directory))
@@ -671,7 +676,8 @@ passed to `wsl.exe --cd' as a Linux path, so no path conversion is needed.
 `wt.exe' is called directly through WSL interop (no cmd.exe, which would
 complain about a UNC current directory).  When `claude' exits, the tab
 falls back to an interactive bash instead of closing.
-Prompts for an optional session name, passed as `claude --name'."
+Prompts for an optional session name, passed as `claude --name'.
+Remote Control is enabled in the session."
      (interactive)
      (let* ((dir (expand-file-name
                   (if (or (buffer-file-name) (derived-mode-p 'dired-mode))
@@ -726,7 +732,7 @@ msys2 :      [m] external or [y] in buffer
 git bash :   [g] external or [i] in buffer (Windows native equivalents)
 wsl shell :  [w] external, [n] external as Windows Terminal tab,
              [s] in buffer (comint) or [a] in buffer (eat, supports TUIs)
-claude :     [l] WSL Windows Terminal tab running claude
+claude :     [l] WSL Windows Terminal tab running claude (with Remote Control)
 "
      ("a" #'my/open-wsl-shell-in-emacs--eat)
      ("c" #'my/open-cmd-shell-external)
@@ -751,7 +757,7 @@ claude :     [l] WSL Windows Terminal tab running claude
 eshell :       [e] in buffer
 bash :         [b] in buffer (comint) or [a] in buffer (eat, supports TUIs)
 WSL terminal : [t] external (via Windows)
-claude :       [l] Windows Terminal tab running claude
+claude :       [l] Windows Terminal tab running claude (with Remote Control)
 bashrc :       [r] open WSL .bashrc
 "
      ("a" #'my/open-bash-in-emacs--eat)
