@@ -201,7 +201,7 @@ If WITH-DAY-IN-WEEK-P, return 'mardi 25 août 2023' or similar
                                (find-file *this-init-file*)))
    (my-init--warning "Cannot assign f1 to *this-init-file* since its content is not valid: %s" *this-init-file*))
  
- ;; F2 = free
+ ;; F2 = claude in claude-sandbox (see 'quick-claude' in init--shells.el)
 
  ;; F3, F4 = Emacs macros
 

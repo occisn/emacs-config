@@ -401,29 +401,24 @@ quotes, so names containing either are refused."
    (setq ghostel-module-directory (locate-user-emacs-file "ghostel/"))
    :config (my-init--message-package-loaded "ghostel"))
 
- (defun my/open-claude-in-emacs ()
-   "Launch `claude' inside an Emacs buffer, using the `ghostel' terminal.
-Start in the directory of the current buffer (or of the dired buffer).
+ (defun my-init--open-claude-in-emacs (dir &optional ask-name)
+   "Launch `claude' in DIR inside an Emacs buffer, using the `ghostel' terminal.
 On Windows, `claude' runs in WSL.  Bash is login+interactive so that
 ~/.local/bin (where `claude' lives) is on PATH.  When `claude' exits, the
 buffer falls back to an interactive bash instead of closing.
-Prompts for an optional session name, passed as `claude --name'.
-Remote Control is enabled in the session.
-In the buffer: C-c C-e to select and copy as in any buffer, C-c C-j to
-return to terminal input, C-c C-c to send C-c."
-   (interactive)
+If ASK-NAME is non-nil, prompt for an optional session name, passed as
+`claude --name'.  Remote Control is enabled in the session."
    (unless (require 'ghostel nil t)
      (user-error "Package `ghostel' is not installed"))
-   (let* ((dir (expand-file-name
-                (if (or (buffer-file-name) (derived-mode-p 'dired-mode))
-                    (file-name-directory (or (buffer-file-name) default-directory))
-                  "~")))
+   (let* ((dir (file-name-as-directory (expand-file-name dir)))
           (wsl-path (when *my-init--windows-p*
                       (or (executable-find "wsl.exe")
                           (user-error "Could not find wsl.exe")))))
      (when (file-remote-p dir)
        (user-error "Cannot launch claude in remote directory %s" dir))
-     (let* ((claude-cmd (my-init--claude-command-with-optional-name dir))
+     (let* ((claude-cmd (if ask-name
+                            (my-init--claude-command-with-optional-name dir)
+                          "claude --remote-control"))
             ;; COLORTERM: environment variables do not cross wsl.exe, and
             ;; claude would fall back to 256 colors.
             (bash-args (list "--login" "-i" "-c"
@@ -441,6 +436,33 @@ return to terminal input, C-c C-c to send C-c."
                          (append (list "--cd" dir "-e" "bash") bash-args))
          (ghostel-exec buffer "bash" bash-args))
        (message "claude started in %s" dir))))
+
+ (defun my/open-claude-in-emacs ()
+   "Launch `claude' inside an Emacs buffer, in the current directory.
+Start in the directory of the current buffer (or of the dired buffer).
+Prompts for an optional session name.
+In the buffer: C-c C-e to select and copy as in any buffer, C-c C-j to
+return to terminal input, C-c C-c to send C-c.
+See `my-init--open-claude-in-emacs'."
+   (interactive)
+   (my-init--open-claude-in-emacs
+    (if (or (buffer-file-name) (derived-mode-p 'dired-mode))
+        (file-name-directory (or (buffer-file-name) default-directory))
+      "~")
+    t))
+
+ (defun quick-claude ()
+   "Launch a new `claude' in the `claude-sandbox' local repo, from anywhere.
+It opens in an Emacs buffer, without asking for a session name.
+See `my-init--open-claude-in-emacs'."
+   (interactive)
+   (let ((dir (and *local-repos-directory*
+                   (expand-file-name "claude-sandbox" *local-repos-directory*))))
+     (unless (and dir (file-directory-p dir))
+       (user-error "claude-sandbox directory not found: %s" dir))
+     (my-init--open-claude-in-emacs dir)))
+
+ (global-set-key '[(f2)] #'quick-claude)
 
  ;; === wsl bash (Windows only: launching WSL from Windows Emacs)
 
@@ -791,6 +813,7 @@ git bash :   [g] external or [i] in buffer (Windows native equivalents)
 wsl shell :  [w] external, [n] external as Windows Terminal tab,
              [s] in buffer (comint) or [a] in buffer (eat, supports TUIs)
 claude :     [l] WSL Windows Terminal tab or [k] in buffer (both with Remote Control)
+             <f2> or M-x quick-claude from anywhere: in buffer, in claude-sandbox
 "
      ("a" #'my/open-wsl-shell-in-emacs--eat)
      ("c" #'my/open-cmd-shell-external)
@@ -817,6 +840,7 @@ eshell :       [e] in buffer
 bash :         [b] in buffer (comint) or [a] in buffer (eat, supports TUIs)
 WSL terminal : [t] external (via Windows)
 claude :       [l] Windows Terminal tab or [k] in buffer (both with Remote Control)
+               <f2> or M-x quick-claude from anywhere: in buffer, in claude-sandbox
 bashrc :       [r] open WSL .bashrc
 "
      ("a" #'my/open-bash-in-emacs--eat)
