@@ -399,7 +399,16 @@ quotes, so names containing either are refused."
    ;; upgrades (Windows cannot delete a DLL in use).  When the module is
    ;; missing, ghostel offers to download it.
    (setq ghostel-module-directory (locate-user-emacs-file "ghostel/"))
-   :config (my-init--message-package-loaded "ghostel"))
+   :config
+   (defun my/ghostel-send-shift-return ()
+     "Send Shift-RETURN to the terminal (new line in the claude prompt)."
+     (interactive)
+     (ghostel-send-key "return" "shift"))
+   ;; ghostel does not bind the keypad Enter key: Emacs then drops the shift
+   ;; and translates it to RET, which submits the claude prompt.
+   (dolist (map (list ghostel-semi-char-mode-map ghostel-char-mode-map))
+     (define-key map (kbd "S-<kp-enter>") #'my/ghostel-send-shift-return))
+   (my-init--message-package-loaded "ghostel"))
 
  (defun my-init--open-claude-in-emacs (dir &optional ask-name)
    "Launch `claude' in DIR inside an Emacs buffer, using the `ghostel' terminal.
