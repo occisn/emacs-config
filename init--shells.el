@@ -451,15 +451,20 @@ See `my-init--open-claude-in-emacs'."
       "~")
     t))
 
- (defun quick-claude ()
+ (defun quick-claude (&optional in-downloads)
    "Launch a new `claude' in the `claude-sandbox' local repo, from anywhere.
+With prefix argument IN-DOWNLOADS (C-u), launch it in the Downloads
+directory instead.
 It opens in an Emacs buffer, without asking for a session name.
 See `my-init--open-claude-in-emacs'."
-   (interactive)
-   (let ((dir (and *local-repos-directory*
-                   (expand-file-name "claude-sandbox" *local-repos-directory*))))
+   (interactive "P")
+   (let ((dir (if in-downloads
+                  *downloads-directory*
+                (and *local-repos-directory*
+                     (expand-file-name "claude-sandbox" *local-repos-directory*)))))
      (unless (and dir (file-directory-p dir))
-       (user-error "claude-sandbox directory not found: %s" dir))
+       (user-error "%s directory not found: %s"
+                   (if in-downloads "Downloads" "claude-sandbox") dir))
      (my-init--open-claude-in-emacs dir)))
 
  (global-set-key '[(f2)] #'quick-claude)
@@ -813,7 +818,7 @@ git bash :   [g] external or [i] in buffer (Windows native equivalents)
 wsl shell :  [w] external, [n] external as Windows Terminal tab,
              [s] in buffer (comint) or [a] in buffer (eat, supports TUIs)
 claude :     [l] WSL Windows Terminal tab or [k] in buffer (both with Remote Control)
-             <f2> or M-x quick-claude from anywhere: in buffer, in claude-sandbox
+             <f2> or M-x quick-claude from anywhere: in buffer, in claude-sandbox (C-u: in Downloads)
 "
      ("a" #'my/open-wsl-shell-in-emacs--eat)
      ("c" #'my/open-cmd-shell-external)
@@ -840,7 +845,7 @@ eshell :       [e] in buffer
 bash :         [b] in buffer (comint) or [a] in buffer (eat, supports TUIs)
 WSL terminal : [t] external (via Windows)
 claude :       [l] Windows Terminal tab or [k] in buffer (both with Remote Control)
-               <f2> or M-x quick-claude from anywhere: in buffer, in claude-sandbox
+               <f2> or M-x quick-claude from anywhere: in buffer, in claude-sandbox (C-u: in Downloads)
 bashrc :       [r] open WSL .bashrc
 "
      ("a" #'my/open-bash-in-emacs--eat)

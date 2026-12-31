@@ -15,7 +15,7 @@ Some comments in the code have probably become outdated over time.
 ## What I like about my configuration
 
 **(1)** Integration with [Claude Code](https://claude.com/claude-code), on Windows (where it runs in WSL) and within WSL:
-- `F2` opens Claude in an Emacs buffer from anywhere, in a sandbox directory;
+- `F2` opens Claude in an Emacs buffer from anywhere, in a sandbox directory (or in Downloads with `C-u`);
 - the shells hydra (`C-c g` then `S`) launches it in the directory of the current buffer, either in an Emacs buffer (`k`) or in a Windows Terminal tab (`l`), with an optional session name for which each repository can propose a default;
 - sessions start with Remote Control enabled, so that they can be followed from the web or a phone;
 - inside Emacs, the terminal is [ghostel](https://github.com/dakra/ghostel), with fallback fonts for the symbols used by Claude Code;
@@ -52,7 +52,7 @@ Any comment? Open an [issue](https://github.com/occisn/emacs-config/issues), or 
 | Key | Effect |
 |-----|--------|
 | `F1` | Open the main init file (`init.el`) |
-| `F2` | Open Claude Code in an Emacs buffer, in the `claude-sandbox` local repo, from anywhere (`quick-claude`) |
+| `F2` | Open Claude Code in an Emacs buffer, in the `claude-sandbox` local repo, from anywhere (`quick-claude`); with `C-u`, in the Downloads directory |
 | `F3` / `F4` | Emacs keyboard macros (default bindings) |
 | `F5` | Activate the `Commun` directory with Projectile (`my/activate-Commun-projectile`) |
 | `F6` | Read a Calc macro (`my/calc-read-macro`) |
