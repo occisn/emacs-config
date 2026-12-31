@@ -407,7 +407,9 @@ On Windows, `claude' runs in WSL.  Bash is login+interactive so that
 ~/.local/bin (where `claude' lives) is on PATH.  When `claude' exits, the
 buffer falls back to an interactive bash instead of closing.
 If ASK-NAME is non-nil, prompt for an optional session name, passed as
-`claude --name'.  Remote Control is enabled in the session."
+`claude --name'.  Remote Control is enabled in the session.
+Killing the buffer (or quitting Emacs) asks for confirmation as long as
+the terminal is alive, since it ends the session."
    (unless (require 'ghostel nil t)
      (user-error "Package `ghostel' is not installed"))
    (let* ((dir (file-name-as-directory (expand-file-name dir)))
@@ -435,6 +437,9 @@ If ASK-NAME is non-nil, prompt for an optional session name, passed as
            (ghostel-exec buffer wsl-path
                          (append (list "--cd" dir "-e" "bash") bash-args))
          (ghostel-exec buffer "bash" bash-args))
+       ;; After `ghostel-exec', whose major mode resets local variables:
+       (with-current-buffer buffer
+         (setq-local ghostel-query-before-killing t))
        (message "claude started in %s" dir))))
 
  (defun my/open-claude-in-emacs ()
