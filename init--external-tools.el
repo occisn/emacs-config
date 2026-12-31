@@ -363,6 +363,50 @@ Alt-F4 and Alt-TAB
 
    (global-set-key (kbd "C-c w") #'hydra-linux-apps/body))
 
+ ;; === Debug Chrome (`chrome-debug' script of the bash-wsl-bin local repo)
+
+ (when (or *my-init--windows-p* *my-init--wsl-p*)
+
+   (let ((script (and *local-repos-directory*
+                      (expand-file-name "bash-wsl-bin/chrome-debug" *local-repos-directory*))))
+     (unless (my-init--file-exists-p script)
+       (my-init--warning "!! chrome-debug script is nil or does not exist (needed by chrome-debug): %s" script)))
+
+   (defun chrome-debug ()
+     "Open the Windows debug Chrome (remote debugging port), from anywhere.
+Run the `chrome-debug' script in WSL, without blocking Emacs, and show its
+last output line in the echo area.  Bash is login+interactive so that the
+script is on PATH.  Full output is in buffer *chrome-debug*."
+     (interactive)
+     (let ((default-directory (expand-file-name "~/")) ; current one may be remote
+           (command (append (when *my-init--windows-p*
+                              (list (or (executable-find "wsl.exe")
+                                        (user-error "Could not find wsl.exe"))
+                                    "-e"))
+                            (list "bash" "--login" "-i" "-c" "chrome-debug")))
+           (buffer (get-buffer-create "*chrome-debug*")))
+       (when (get-buffer-process buffer)
+         (user-error "chrome-debug is already running"))
+       (with-current-buffer buffer (erase-buffer))
+       (make-process
+        :name "chrome-debug"
+        :buffer buffer
+        :command command
+        :coding 'utf-8
+        :connection-type 'pipe
+        :noquery t
+        :sentinel
+        (lambda (proc _event)
+          (when (and (memq (process-status proc) '(exit signal))
+                     (buffer-live-p (process-buffer proc)))
+            (let ((last-line (with-current-buffer (process-buffer proc)
+                               (car (last (split-string (buffer-string) "[\r\n]+" t))))))
+              (if (zerop (process-exit-status proc))
+                  (my-init--message2 "%s" (or last-line "Debug Chrome launched."))
+                (message "chrome-debug failed (exit code %s): %s"
+                         (process-exit-status proc) (or last-line "no output")))))))
+       (message "Launching debug Chrome..."))))
+
  ) ; end of init section
 
 
