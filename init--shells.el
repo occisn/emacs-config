@@ -404,11 +404,46 @@ quotes, so names containing either are refused."
      "Send Shift-RETURN to the terminal (new line in the claude prompt)."
      (interactive)
      (ghostel-send-key "return" "shift"))
+   ;; Leave the function keys to Emacs (F2, F12, M-F8, S-F10...): claude does
+   ;; not use them.  `setopt' and not `setq', since the keymap has to be
+   ;; rebuilt; and before the `define-key' below, which the rebuild erases.
+   (setopt ghostel-keymap-exceptions
+           (seq-uniq
+            (append ghostel-keymap-exceptions
+                    (mapcan (lambda (modifier)
+                              (mapcar (lambda (n) (format "%s<f%d>" modifier n))
+                                      (number-sequence 1 12)))
+                            (list "" "S-" "C-" "M-")))))
    ;; ghostel does not bind the keypad Enter key: Emacs then drops the shift
    ;; and translates it to RET, which submits the claude prompt.
    (dolist (map (list ghostel-semi-char-mode-map ghostel-char-mode-map))
      (define-key map (kbd "S-<kp-enter>") #'my/ghostel-send-shift-return))
    (my-init--message-package-loaded "ghostel"))
+
+ (defhydra hydra-ghostel (:exit t :hint nil)
+   "
+^Ghostel hydra (claude in Emacs):
+^--------------------------------
+[e] Emacs keys      (also C-c C-e) -- move, search, select, M-w to copy; output goes on
+                                      any printable key returns to the terminal (not with C-u C-c C-e)
+[t] frozen copy     (also C-c C-t) -- same, with the output paused
+[j] terminal input  (also C-c C-j) -- keys sent to claude (default)
+[y] paste           (also C-y)
+[c] send C-c        (also C-c C-c)
+[w] copy everything (also C-c M-w) -- whole scrollback
+[r] rename this buffer
+[k] kill this buffer               -- ends the claude session
+
+Always available: C-x..., C-c g, C-c d, M-x, function keys
+"
+   ("c" #'ghostel-send-C-c)
+   ("e" #'ghostel-emacs-mode)
+   ("j" #'ghostel-semi-char-mode)
+   ("k" #'kill-current-buffer)
+   ("r" #'rename-buffer)
+   ("t" #'ghostel-copy-mode)
+   ("w" #'ghostel-copy-all)
+   ("y" #'ghostel-yank))
 
  (defun my-init--open-claude-in-emacs (dir &optional ask-name same-window)
    "Launch `claude' in DIR inside an Emacs buffer, using the `ghostel' terminal.

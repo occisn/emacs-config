@@ -457,7 +457,18 @@ In each list, the preferred font comes first; absent fonts are skipped."
  ;; Eyebrowse to have several working environments (C-c C-w 2 etc...)
  ;; Eyebrowse shall be loaded at the end since to interference with org-mode bindings
 
- (global-set-key (kbd "C-x -") #'window-swap-states))
+ (defun my/swap-windows-in-frame ()
+   "Swap the selected window with the next window of the same frame.
+Plain `window-swap-states' takes the next window among all visible
+frames: with two frames, the last window of a frame was swapped with a
+window of the other frame."
+   (interactive)
+   (let ((other-window (next-window nil 'nomini)))
+     (when (eq other-window (selected-window))
+       (user-error "No other window to swap with in this frame"))
+     (window-swap-states nil other-window)))
+
+ (global-set-key (kbd "C-x -") #'my/swap-windows-in-frame))
 
 
 ;;; ===
