@@ -352,14 +352,15 @@ Alist: TYPE -> list of (ARCHIVE-PATH . CONTENT).")
 
  (defun my-init--create-new-office-file (type default-name)
    "Create an empty Office file of TYPE (`docx', `xlsx' or `pptx') and open it.
-The name is prompted (DEFAULT-NAME suggested), the file is created in the
+The name is prompted (DEFAULT-NAME if left empty), the file is created in the
 current dired directory (or `default-directory'), zipped with
 `*unzip-program*' (7-Zip), then opened with its associated application."
    (unless (my-init--file-exists-p *unzip-program*)
      (error "Unable to create .%s file since *unzip-program* (7-Zip) is not valid: %s" type *unzip-program*))
    (let* ((ext (symbol-name type))
           (dir (file-name-as-directory (expand-file-name default-directory)))
-          (name (read-string (format "New .%s file name (without extension): " ext) default-name))
+          (name (read-string (format "New .%s file name (without extension, default %s): " ext default-name)
+                             nil nil default-name))
           (target (expand-file-name (concat name "." ext) dir))
           (tmp-dir (if (file-exists-p target)
                        (error "File already exists: %s" target)
@@ -400,7 +401,7 @@ current dired directory (or `default-directory'), zipped with
  (defun my/create-new-excel-file ()
    "Create an empty Excel (.xlsx) file in the current directory and open it."
    (interactive)
-   (my-init--create-new-office-file 'xlsx "classeur"))
+   (my-init--create-new-office-file 'xlsx "workbook"))
 
  (defun my/create-new-powerpoint-file ()
    "Create an empty PowerPoint (.pptx) file in the current directory and open it."
