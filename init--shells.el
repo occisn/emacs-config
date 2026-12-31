@@ -410,13 +410,15 @@ quotes, so names containing either are refused."
      (define-key map (kbd "S-<kp-enter>") #'my/ghostel-send-shift-return))
    (my-init--message-package-loaded "ghostel"))
 
- (defun my-init--open-claude-in-emacs (dir &optional ask-name)
+ (defun my-init--open-claude-in-emacs (dir &optional ask-name same-window)
    "Launch `claude' in DIR inside an Emacs buffer, using the `ghostel' terminal.
 On Windows, `claude' runs in WSL.  Bash is login+interactive so that
 ~/.local/bin (where `claude' lives) is on PATH.  When `claude' exits, the
 buffer falls back to an interactive bash instead of closing.
 If ASK-NAME is non-nil, prompt for an optional session name, passed as
 `claude --name'.  Remote Control is enabled in the session.
+If SAME-WINDOW is non-nil, show the buffer in the selected window rather
+than in another one.
 Killing the buffer (or quitting Emacs) asks for confirmation as long as
 the terminal is alive, since it ends the session."
    (unless (require 'ghostel nil t)
@@ -441,7 +443,9 @@ the terminal is alive, since it ends the session."
        (with-current-buffer buffer
          (setq default-directory dir))
        ;; Display first: ghostel sizes the terminal to the window.
-       (pop-to-buffer buffer)
+       (if same-window
+           (pop-to-buffer-same-window buffer)
+         (pop-to-buffer buffer))
        (if wsl-path
            (ghostel-exec buffer wsl-path
                          (append (list "--cd" dir "-e" "bash") bash-args))
@@ -452,7 +456,7 @@ the terminal is alive, since it ends the session."
        (message "claude started in %s" dir))))
 
  (defun my/open-claude-in-emacs ()
-   "Launch `claude' inside an Emacs buffer, in the current directory.
+   "Launch `claude' in the current window and directory, in an Emacs buffer.
 Start in the directory of the current buffer (or of the dired buffer).
 Prompts for an optional session name.
 In the buffer: C-c C-e to select and copy as in any buffer, C-c C-j to
@@ -463,7 +467,7 @@ See `my-init--open-claude-in-emacs'."
     (if (or (buffer-file-name) (derived-mode-p 'dired-mode))
         (file-name-directory (or (buffer-file-name) default-directory))
       "~")
-    t))
+    t t))
 
  (defun quick-claude (&optional in-downloads)
    "Launch a new `claude' in the `claude-sandbox' local repo, from anywhere.
