@@ -63,7 +63,7 @@ clean cache: ':' then complete with 'gc'
 ^Magit-diff hydra:
 ^-----------------
 
-M-n and p to navigate sections to stage/unstage
+M-n and M-p to navigate sections to stage/unstage
 
 (end)
 "

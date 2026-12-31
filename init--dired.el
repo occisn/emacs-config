@@ -881,7 +881,7 @@ In C projects, run `make clean'.  In CL projects, load the ASDF system
    (interactive "P")
    (let ((type (my-init--dired-project-type)))
      (cond
-      ((eq type 'c) (require 'cc-mode) (my/c-projectile-make-clean))
+      ((eq type 'c) (my-init--ensure-lang-c-loaded) (my/c-projectile-make-clean))
       ((eq type 'common-lisp) (my/slime-load-or-force-reload-current-system force))
       (t (user-error "Trying to use C or Common Lisp keybinding in a project of unrecognized type")))))
 
@@ -891,7 +891,7 @@ In C projects, run `make'.  In CL projects, call main."
    (interactive "P")
    (let ((type (my-init--dired-project-type)))
      (cond
-      ((eq type 'c) (require 'cc-mode) (my/c-projectile-make))
+      ((eq type 'c) (my-init--ensure-lang-c-loaded) (my/c-projectile-make))
       ((eq type 'common-lisp) (my/slime-call-main))
       (t (user-error "Trying to use C or Common Lisp keybinding in a project of unrecognized type")))))
 
@@ -901,7 +901,7 @@ In C projects, run `make run'.  In CL projects, restart inferior lisp."
    (interactive)
    (let ((type (my-init--dired-project-type)))
      (cond
-      ((eq type 'c) (require 'cc-mode) (my/c-projectile-make-run))
+      ((eq type 'c) (my-init--ensure-lang-c-loaded) (my/c-projectile-make-run))
       ((eq type 'common-lisp)
        (slime-switch-to-output-buffer)
        (slime-restart-inferior-lisp))
@@ -914,7 +914,7 @@ In C projects, run `make test'.  In CL projects, test the ASDF system
    (interactive "P")
    (let ((type (my-init--dired-project-type)))
      (cond
-      ((eq type 'c) (require 'cc-mode) (my/c-projectile-make-test))
+      ((eq type 'c) (my-init--ensure-lang-c-loaded) (my/c-projectile-make-test))
       ((eq type 'common-lisp) (my/slime-test-or-force-test-current-system force))
       (t (user-error "Trying to use C or Common Lisp keybinding in a project of unrecognized type")))))
 
@@ -932,8 +932,8 @@ In C projects, run `make test'.  In CL projects, test the ASDF system
 ^---------------------------------
 
 C-c C-l to clean (C-c p c c > make clean)
-C-c C-m to make (C-c p c c > make clean)
-C-c C-r to run (C-c p c c > make run) (or C-c p u ?)
+C-c C-m to make (C-c p c c > make)
+C-c C-r to run (C-c p c c > make run) (or C-c p c r)
 C-c C-t to test (C-c p c c > make test)
 
 [d]: normal dired hydra"
@@ -955,6 +955,8 @@ C-c C-m      execute main
    ("d" #'hydra-dired/body))
 
  ;; === (15) Hydra
+
+ (autoload 'gnus-dired-attach "gnus-dired" "Attach dired's marked files to a mail composition." t)
 
  (defhydra hydra-dired (:exit t :hint nil)
    "
@@ -993,7 +995,7 @@ Files: my/list-big-files-in-current-directory-and-subdirectories, my/list-direct
 [#]: count files here and in all sub-directories (M-x my/dired-count-files-recursively)
      (for a plain count of the current buffer only: t then * N)
 [$]: size of the directory at point, in echo area (M-x my/dired-directory-size-at-point)
-Attach file to mail: C-c RET C-a (gnus-dired-attach)
+Attach file to mail: M-x gnus-dired-attach
 Project: C-c C-l clean/load | C-c C-m make/main | C-c C-r run/restart | C-c C-t test (detects C vs CL)"
    ("#" #'my/dired-count-files-recursively)
    ("$" #'my/dired-directory-size-at-point)

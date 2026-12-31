@@ -43,7 +43,8 @@
 ^Python hydra:
 ^-------------
 
-C-c C-p to launch REPL
+C-c C-z to launch REPL or switch to it
+C-c C-n, C-c C-p to go to next / previous error
 C-c C-c to compile and execute within REPL
 
 (end)

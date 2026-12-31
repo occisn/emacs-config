@@ -408,7 +408,7 @@ FILETAGS:
 - [l]: my/list-all-filetags-in-project
 
 Grep :
-- with ag: C-c p s s [then C-c to to show in another window]
+- with ag: C-c p s a [then C-c to to show in another window]
            M-x projectile-ag (show in another window)
            a[g] / grep in projectile project (pb encoding ?)
 - with ripgrep: C-c p s r [then C-c o to show in another window]
@@ -416,7 +416,8 @@ Grep :
 - projectile-[p]t (M-x projectile-pt) (Windows only)
 - my projectile [s]earch (pb accents)
 - [x]ah / grep in projectile project
-- C-c p s g  (grep by pt ?)
+- C-c p s g  (grep)
+- C-c p s s  (projectile-search)
 
 Search & replace:
 - C-c p r : search and replace (Y to approve all)"

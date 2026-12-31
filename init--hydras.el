@@ -27,9 +27,9 @@ Tabs: C-x t 2 for new tab | M-x tab-bar-rename-tab | C-x t RET to switch | C-x t
 Buffers: [f]: (from) open dired buffer corresponding to Windows path copied to clipboard
          C-x 3 | C-x o                      C-l to center buffer
          C-x C-j: dired-jump (dired-x) | C-x C-h: kill buffer and dired jump
-         C-x m: kill buffer on other window    |||   C-x LEFT et C-x RIGHT to cycle among buffers
+         C-x LEFT et C-x RIGHT to cycle among buffers
          C-h e displays *Messages* buffer      |||   C-x C-b then d and x to close some
-         my/kill-all-file-buffers ; my/kill-all-buffers-except-stars
+         my/kill-all-buffers-except-stars
 Find and grep --> dired hydra or Project hydra
 Mini-buffer : C-q C-j to go to a new line | ivy : C-M-j to force
 Print: [o]: print buffer (or region) on default printer, rendered (org, md) | [O]: same as raw text | C-u o/O: choose printer or PDF preview
@@ -41,9 +41,9 @@ Text: [k]: show kill ring (xah-show-kill-ring) | To search and insert Unicode: C
 Repeat command: M-x M-p | C-x z | C-x M-:     History of commands: C-h l
 Macros : F3 and F4 | M-x kmacro-name-last-macro gives a name to the last defined macro | M-x insert-kbd-macro inserts its definition at point
          repeat macro until error (M-0 C-x e) = my/repeat-macro-until-error | register store C-x C-k x r (kmacro-to-register) | call C-x r j r
-Packages: M-x package-install                 | C-x M-: repeat last M-x
+Packages: [p]: list packages | M-x package-install | C-x M-: repeat last M-x
 Tests: ERT [t]ests associated with init files (my/launch-tests)
-Other hydras: [A]ppearance, [F]onts, [T]hemes, [H]elp & documentation, [M]ode-dependent (C-c d), [P]roject (C-c p h), [W]indows or Linux (C-c w), [I]=professional [S]hells, Mails (C-c m)
+Other hydras: [A]ppearance, [F]onts, [T]hemes, [H]elp & documentation, [M]ode-dependent (C-c d), [P]roject (C-c p h), [W]indows or Linux (C-c w), [I]=professional, [S]hells
 Undo : C-j to cut undo chain?
 "
    ;; ("c" #'my/ready-to-calc) ;; to remove
@@ -69,7 +69,9 @@ Undo : C-j to cut undo chain?
    ("P" #'hydra-project/body)
    ("S" #'hydra-shells/body)
    ("T" #'my/generate-personal-theme-buffer)
-   ("W" (if (fboundp 'hydra-windows-executables/body) #'hydra-windows-executables/body (lambda () (interactive) (message "Windows executables hydra not available on this platform")))))
+   ("W" (cond ((fboundp 'hydra-windows-executables/body) (hydra-windows-executables/body))
+              ((fboundp 'hydra-linux-apps/body) (hydra-linux-apps/body))
+              (t (user-error "No applications hydra available on this platform")))))
 
  (global-set-key (kbd "C-c g") #'hydra-general/body)
 
@@ -104,15 +106,15 @@ Undo : C-j to cut undo chain?
     ((eql major-mode 'emacs-lisp-mode) (hydra-emacs-lisp/body))
     ((eql major-mode 'ghostel-mode) (hydra-ghostel/body))
     ((eql major-mode 'gnuplot-mode) (hydra-gnuplot/body))
-    ((eql major-mode 'ielm-mode) (hydra-ielm/body))
-    ((eql major-mode 'latex-mode) (hydra-latex/body))
+    ((eql major-mode 'inferior-emacs-lisp-mode) (hydra-ielm/body)) ; M-x ielm
+    ((memq major-mode '(latex-mode LaTeX-mode)) (hydra-latex/body)) ; LaTeX-mode: AUCTeX
     ((eql major-mode 'lisp-mode) (hydra-common-lisp/body))
     ((eql major-mode 'magit-diff-mode) (hydra-magit-diff/body))
     ((eql major-mode 'magit-status-mode) (hydra-magit-status/body))
     ((eql major-mode 'markdown-mode) (hydra-markdown/body))
     ((eql major-mode 'nov-mode) (hydra-nov/body))
     ((eql major-mode 'org-mode) (hydra-org-mode/body))
-    ((eql major-mode 'plain-tex-mode) (hydra-tex/body))
+    ((memq major-mode '(plain-tex-mode plain-TeX-mode)) (hydra-tex/body)) ; plain-TeX-mode: AUCTeX
     ((eql major-mode 'powerlanguage-mode) (hydra-powerlanguage/body))
     ((eql major-mode 'python-mode) (hydra-python/body))
     ((eql major-mode 'sldb-mode) (hydra-sldb/body))

@@ -306,6 +306,7 @@ To be called from hydra."
 [f]: Firefox
 [c]: Chrome
 [i]: Irfan
+[t]: Microsoft Teams
 
 Win-1 et Win-t launch applications from task bar
 Win-S-s        screenshot (or W-^-S or W-fn-Impr)

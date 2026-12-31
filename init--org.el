@@ -878,7 +878,7 @@ Abbrev: C-_, C-q SPACE, M-x unexpand-abbrev
 Table: C-c } to see raw/col # | C-c C-c to update (in TBLFM) |  org-table-export pour exporter une table en CSV | M-S-RIGHT to insert column
 Appearance : [v] olivetti-mode
 [e] : import/export | [p] : view in browser like GitHub, with links (mdview)
-Agenda: C-c a a || C-c a 1 pour custom ; et C-a t pour tasks
+Agenda: [1] personal todo file (or S-F10) | C-c a a || C-c a 1 pour custom ; et C-c a t pour tasks
 LaTeX fragments: C-c C-x C-l (org-toggle-latex-fragment)
 Web site: [s]witch between FR and EN org files"
    ("b" #'my/copy-block)

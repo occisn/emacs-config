@@ -689,8 +689,8 @@ EXECUTE:
                          my/compile-and-run-makefile-project = save compile and run (M-x compile > make && make run)
                          (M-x compile > make test) or my/test-makefile-project
    PROJECT with projectile: C-c C-l to clean (C-c p c c > make clean)
-                            C-c C-m to make (C-c p c c > make clean)
-                            C-c C-r to run (C-c p c c > make run) (or C-c p u ?)
+                            C-c C-m to make (C-c p c c > make)
+                            C-c C-r to run (C-c p c c > make run) (or C-c p c r)
                             C-c C-t to test (C-c p c c > make test)
 DEBUG: C-c a to implement eglot proposed action / correction (eglot-code-actions) | C-h . to access to overlaid eglot/clangd warning
 CLEAN: my/dired-clean-build-artifacts (before resynchronization of Dropbox)

@@ -336,7 +336,7 @@ MOVEMENT:
    forward/backward expression: C-M-f, C-M-b
    next/previous sibling C-M-n, C-M-p
    up/down in tree C-M-u C-M-d
-JUMP TO TOP-LEVEL EXP: [c] : occur | M-x imenu (M-g i) | C-' (list in sidebar)
+JUMP TO TOP-LEVEL EXP: [c] : occur | M-x imenu (M-g i)
 SELECT: select sexp: C-= (expand-region)
 MANIPULATE EXP: [...]
 COLLAPSE: hideshow : C-c f h / s / t : hide / show / toggle current block
@@ -358,8 +358,8 @@ EXECUTE:
                              my/compile-and-run-makefile-project = save compile and run (M-x compile > make && make run)
                              (M-x compile > make test) or my/test-makefile-project
    PROJECT with projectile: C-c C-l to clean (C-c p c c > make clean)
-                            C-c C-m to make (C-c p c c > make clean)
-                            C-c C-r to run (C-c p c c > make run) (or C-c p u ?)
+                            C-c C-m to make (C-c p c c > make)
+                            C-c C-r to run (C-c p c c > make run) (or C-c p c r)
                             C-c C-t to test (C-c p c c > make test)
 DEBUG: C-c a to implement eglot proposed action / correction (eglot-code-actions) | C-h . to access to overlaid eglot/clangd warning
 CLEAN: my/dired-clean-build-artifacts (before resynchronization of Dropbox)

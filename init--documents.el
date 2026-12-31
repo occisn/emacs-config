@@ -610,7 +610,7 @@ n and p or [ and ]: Next or previous chapter
 q: Quit the ebook reader
 ?: Help file with list of other keyboard shortcuts
 
-To increase or decrease the text, use the C-x C-+ and C-c C-- shortcuts. To reset the length of the lines, press g to re-render the document.
+To increase or decrease the text, use the C-x C-+ and C-x C-- shortcuts. To reset the length of the lines, press g to re-render the document.
 
 Opening the file as an archive with the a key shows the document's structure.
 From here, you can also copy images from the book with the C keyboard shortcut

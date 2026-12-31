@@ -586,13 +586,13 @@ M-x list-[c]olors-display
 
  (if (>= emacs-major-version 28)
      (use-package keycast
-       :commands (keycast-mode)
+       :commands (keycast-mode-line-mode)
        :config (my-init--message-package-loaded "keycast"))
    (my-init--warning "Could not use package keycast since emacs version is not >= 28"))
 
  ;; to launch:
  ;;    (keycast-mode-line-mode 1)
- ;;    M-x keycast-mode
+ ;;    M-x keycast-mode-line-mode
 
  ;; multiple cursor:
 

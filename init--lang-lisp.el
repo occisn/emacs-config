@@ -1810,7 +1810,7 @@ MOVEMENT:
                   C-M-up           go to beginning of (...) or higher one
                   C-M-f            go to closing parenthesis
                   C-M-down         go to inner (...)
-JUMP TO TOP-LEVEL EXP: [m]: i[m]enu (M-g i) || M-x occur (M-s o) || [c] : my occur || C-' (list in sidebar)
+JUMP TO TOP-LEVEL EXP: [m]: i[m]enu (M-g i) || M-x occur || [c] : my occur || C-' (list in sidebar)
 SELECT: C-= to expand region (expand-region) || C-M-h to put region around whole current or following defun (mark-defun)
 MANIPULATE EXP: M-(              wrap an sexp (paredit)
                 M-UP             splice (remove delimiter of current sexp) and kill previous
@@ -1820,7 +1820,7 @@ MANIPULATE EXP: M-(              wrap an sexp (paredit)
                 C-LEFT or C-}    barf out (force a closing parenthesis) ; (a b|c d e f) --> (a b) c d e f
                 C-RIGHT or C-)   slurp in next sexp (paredit) ; (a b|c) d --> (a b c d)
                 C-M-t            transpose sexps or make them circulate
-COLLAPSE: [Outline: [o]utline-hide-body vs outline-show-[a]ll ; collapse/expand: [h]ide vs [s]how]
+COLLAPSE: [Outline: [o]utline-hide-body vs outline-show-[a]ll ; collapse/expand: [h]ide vs [s]how, [t]oggle at point]
 MACROS: Macro expander: C-c m ou C-c e || q
 INDENT: C-M-q on current sexp || [i]: indent-buffer (M-x my/indent-lisp-buffer)
 COMMENT: region M-; to comment/uncomment (paredit)
@@ -1863,7 +1863,7 @@ MOVEMENT:
                   C-M-up           go to beginning of (...) or higher one
                   C-M-f            go to closing parenthesis
                   C-M-down         go to inner (...)
-JUMP TO TOP-LEVEL EXP: [m]: i[m]enu (M-g i) || M-x occur (M-s o) || [c] : my occur || C-' (list in sidebar)
+JUMP TO TOP-LEVEL EXP: [m]: i[m]enu (M-g i) || M-x occur || [c] : my occur || C-' (list in sidebar)
 SELECT: C-= to expand region (expand-region) || C-M-h to put region around whole current or following defun (mark-defun)
 MANIPULATE EXP: M-(              wrap an sexp (paredit)
                 M-UP             splice (remove delimiter of current sexp) and kill previous
@@ -1874,7 +1874,7 @@ MANIPULATE EXP: M-(              wrap an sexp (paredit)
                 C-RIGHT or C-)   slurp in next sexp (paredit) ; (a b|c) d --> (a b c d)
                 C-M-t            transpose sexps or make them circulate
 COLLAPSE: [o]utline-hide-body vs outline-show-all ; collapse/expand: [h]ide vs hs-show-all | hs-toggle-hiding
-MACROS: Macro expander: C-c RETURN || C-c C-m || C-c M-m to fully expand
+MACROS: Macro expander: M-x slime-expand-1 || C-c M-m to fully expand
 INDENT: C-M-q on current sexp || [i]: indent-buffer (M-x my/indent-lisp-buffer)
 COMMENT: region M-; to comment/uncomment (paredit)
 DOCUMENTATION: docstring global var: C-c C-d d, (describe var) || fields (inspect var), q || hyperspec C-c C-d h || (apropos 'ts-get') || C-h m [l to go back]
@@ -1893,12 +1893,12 @@ EXECUTE:
    ASDF: ,load-system etc from REPL (but *slime-compilation* does not update) | C-c C-c to recompile function
    SLIME: C-c C-l load | C-u C-c C-l force load | C-c C-t test | C-u C-c C-t force test | C-c C-n show compilation notes
           C-c C-r to restart inferior lisp [equivalent of relevant , in REPL] | C-c C-m to execute (in-package) (main)
-          M-x slime-compile-system (compiles an ASDF system)
+          ,compile-system from REPL (compiles an ASDF system)
           C-c C-c to recompile function | avoid C-c C-k | ,q to stop slime
    Test in REPL: C-c SPC || delete fasl (from dired): M-x my/delete-fasl-files
    Clear screen: C-c M-o              ||   q to hide compilation window
 DEBUG: Debug: q || v to jump into code, RETURN, M-., i, e, r
-       Disassemble : C-c M-d | Inspect : C-c I 'foo ; l to go back   | Trace: C-c C-t on the symbol | Navigate within warnings/errors: M-n, M-p
+       Disassemble : C-c M-d | Inspect : C-c I 'foo ; l to go back   | Trace: M-x slime-toggle-fancy-trace on the symbol | Navigate within warnings/errors: M-n, M-p
 CLEAN: my/dired-clean-build-artifacts
 SPECIFIC: Slime: [e] : slime || M-x slime || ,quit
 "

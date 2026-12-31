@@ -589,11 +589,11 @@ window of the other frame."
 ^Appearance hydra:
 ^-----------------
 
-[m]: toogle menu bar
+[m]: toggle menu bar
 [s]: toggle scroll bar
 [t]: toggle tool bar
 
-M-x keycast-mode: show current key and its meaning on the command line
+M-x keycast-mode-line-mode: show current key and its meaning in the mode line
 "
    ("m" #'my/toggle-menu-bar-mode)
    ("s" #'my/toggle-scroll-bar-mode)

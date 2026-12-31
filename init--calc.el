@@ -124,11 +124,13 @@ The result is copied to the clipboard without modifying the buffer."
    (defun calc-push-time-in-milliseconds ()
      "Push time expressed in milliseconds into Calc stack."
      (interactive)
+     (require 'calc-ext)                ; defines `calc-push'
      (calc-push (round (* (float-time (current-time)) 1000)))))
 
  (add-hook 'calc-mode-hook
            (lambda ()
-             (local-set-key (kbd "d") 'calc-push-time-in-milliseconds)))
+             ;; not "d", which is a Calc prefix (d g, d ,...)
+             (local-set-key (kbd "C-c t") 'calc-push-time-in-milliseconds)))
 
  (defhydra hydra-calc (:exit t :hint nil)
    "
@@ -143,7 +145,8 @@ Start and stop :
 Digit grouping: 'd g' to activate | d , SPC to set separator
 Empty stack: C-u 0 DEL
 Toggle algebraic mode on/off : m a 
-Copy the stack (to past in another window) : M-w
+Copy the stack (to paste in another window) : M-w
+Push current time in milliseconds : C-c t
 ` to edit top element of the stack
 Compact instructions (to be called on source file): my/calc-compact-to-clipboard
 
