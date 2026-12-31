@@ -47,6 +47,24 @@
  ;; inspiration: Xah Lee in http://ergoemacs.org/emacs/emacs_list_and_set_font.html
  ;; alternative: (find-font (font-spec :name name))
 
+ (defun my-init--set-symbol-fallback-fonts ()
+   "Choose fonts for the symbols which are absent from the default font.
+Otherwise Emacs may find no font at all for some of them, for instance the
+prompt sign U+276F and the signs U+23FA and U+23F5 of Claude Code.
+Characters present in the default font are still displayed with it.
+In each list, the preferred font comes first; absent fonts are skipped."
+   (cl-loop for (range . fonts) in
+            '(((#x2300 . #x23ff) "DejaVu Sans Mono" "Segoe UI Symbol")  ; technical
+              ((#x2500 . #x259f) "Cascadia Mono" "DejaVu Sans Mono")    ; lines, blocks
+              ((#x25a0 . #x25ff) "Cascadia Mono" "DejaVu Sans Mono" "Segoe UI Symbol") ; shapes
+              ((#x2600 . #x27bf) "DejaVu Sans Mono" "Segoe UI Symbol")) ; symbols, dingbats
+            do (dolist (font (reverse fonts))
+                 (when (my-init--font-exists-p font)
+                   (set-fontset-font t range (font-spec :family font) nil 'prepend)))))
+
+ (when (display-graphic-p)
+   (my-init--set-symbol-fallback-fonts))
+
  (defun my-init--set-font-if-exists (font-name size)
    "Set font identified by FONT-NAME with size SIZE if font is available; otherwise error."
    (if (my-init--font-exists-p font-name)
