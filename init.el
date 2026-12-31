@@ -840,7 +840,7 @@ v1 as of 2025-09-07; available in occisn/elisp-utils GitHub repository"
   'emacs-startup-hook
   (lambda ()
 
-    (message "%sEmacs %s.%s ready in %s with %d garbage collections (font: %s)."
+    (message "%sEmacs %s.%s ready in %s with %d garbage collection%s (font: %s)."
              (if (> (length *my-init--warnings-list*) 0)
                  (if (> (length *my-init--warnings-list*) 1)
                      (format "/!\\ %d WARNINGS /!\\ -- " (length *my-init--warnings-list*))
@@ -852,6 +852,7 @@ v1 as of 2025-09-07; available in occisn/elisp-utils GitHub repository"
                      (float-time
                       (time-subtract after-init-time before-init-time)))
              gcs-done
+             (if (= gcs-done 1) "" "s")
              (my-init--default-font))
 
     (when *my-init--load-sections-p*
@@ -866,13 +867,14 @@ v1 as of 2025-09-07; available in occisn/elisp-utils GitHub repository"
         (insert "-------------------------\n")
 
         (newline)
-        (insert (format "Emacs %s.%s ready in %s with %d garbage collections\n"
+        (insert (format "Emacs %s.%s ready in %s with %d garbage collection%s\n"
                         emacs-major-version
                         emacs-minor-version
                         (format "%.2f seconds"
                                 (float-time
                                  (time-subtract after-init-time before-init-time)))
-                        gcs-done))
+                        gcs-done
+                        (if (= gcs-done 1) "" "s")))
 
         (newline)
         (insert (format "Computer: %s on %s%s, %s\n"
