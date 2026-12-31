@@ -18,7 +18,7 @@
 ^---------------
 Go: [d]: open downloads directory           | [e]: open en-cours (on-going) directory
     [x]: open Dropbox directory in dired   | [m]: ielm
-    [s]: open pro1 App1                    | [l]: local-repos
+    [l]: local-repos
 Speedbar: M-x speedbar (b/f = buffers/files, U to go up, SPC)
 Recent files : C-x C-r | recent directories : C-u C-x C-r | frequent files with function keys
 Frame: C-x 5 c to clone current frame in another | C-x 5 2 or 'M-x make-frame' for new frame | C-x 5 0 to close frame
@@ -57,7 +57,6 @@ Undo : C-j to cut undo chain?
    ("O" #'my/print-buffer-as-raw-text)
    ("p" #'package-list-packages) 
    ;; ("r" #'my/ready-to-move-from-downloads)
-   ("s" #'pro1/open-app1)
    ("t" #'my/launch-tests)
    ("x" #'my/open-dropbox-directory-in-dired)
    ;; --

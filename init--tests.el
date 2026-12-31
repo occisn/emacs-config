@@ -47,24 +47,6 @@
      (insert-string-in-clipboard *my-signature*)
      (message "Signature available in clipboard")))
 
- (defun pro1/open-app1 ()
-   "Open APP1, provided that frmservletXXX.jnlp exists in DOWNLOAD directory"
-   (interactive)
-   (let ((possible-files (directory-files *downloads-directory* nil "frmservlet.*" nil)))
-     (when (null possible-files)
-       (error "No file beginning with 'frmservlet' in downloads directory"))
-     (let* ((target-file1
-             (if (= 1 (length possible-files))
-                 (car possible-files)
-               (cadr (reverse possible-files))))
-            (target-file2 (concat *downloads-directory*
-                                  target-file1))
-            (cmd (concat "\"" target-file2 "\"")))
-       (message "Opening %s..." target-file2)
-       (call-process-shell-command cmd nil t))))
-
-
-
  ) ; end of init section
 
 

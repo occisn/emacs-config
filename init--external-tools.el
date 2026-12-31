@@ -751,7 +751,7 @@ behaviour. A capture on mid-grey (mean 0.56) is correctly left alone."
      ;; segmentation mode 3 is right.
      ;;
      ;; Do NOT copy the `--psm 11' / 300 dpi settings used for scanned documents
-     ;; (see askdir/ocr_pass.py): measured on French text at screen size they are
+     ;; (sparse text): measured on French text at screen size they are
      ;; worse here, not better. Sparse-text mode loses reading order, which costs
      ;; nothing on a scanned form and a great deal on a screenshot — 8.9% CER
      ;; against 0.3% for psm 3 on 11px text. Upsampling the image gains nothing
@@ -811,7 +811,7 @@ For instance: abc/def --> abc\\def. On Linux, returns PATH unchanged."
 
        ;; Unlike `my/insert-ocr-clipboard', this function really does read scans,
        ;; so the scanned-document settings apply: `-density 300x300' above already
-       ;; matches the 300 dpi that askdir/ocr_pass.py settled on for 10-12pt
+       ;; matches the 300 dpi found to work best for 10-12pt
        ;; scanned text. The one flag not carried over is `--psm 11', which on
        ;; degraded scans of forms and quotes recovered figures in narrow
        ;; right-aligned columns that the default psm 3 missed. Worth trying here,
