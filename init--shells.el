@@ -384,6 +384,64 @@ quotes, so names containing either are refused."
            (format "claude --name '%s' --remote-control '%s'"
                    quoted-name quoted-name))))))
 
+ ;; === claude in an Emacs buffer, through ghostel (Windows and WSL/Linux)
+ ;;
+ ;; ghostel: terminal emulator based on Ghostty's engine (native module).
+ ;; Preferred to eat for claude: it supports synchronized output (no
+ ;; flicker) and, on Windows, goes through ConPTY, so that WSL gets a real
+ ;; terminal which follows the size of the Emacs window.  With eat, Windows
+ ;; Emacs only offers pipes: size 0x0 in WSL, and no resizing.
+
+ (use-package ghostel
+   :commands (ghostel ghostel-exec)
+   :init
+   ;; Outside the package directory, so that the module survives package
+   ;; upgrades (Windows cannot delete a DLL in use).  When the module is
+   ;; missing, ghostel offers to download it.
+   (setq ghostel-module-directory (locate-user-emacs-file "ghostel/"))
+   :config (my-init--message-package-loaded "ghostel"))
+
+ (defun my/open-claude-in-emacs ()
+   "Launch `claude' inside an Emacs buffer, using the `ghostel' terminal.
+Start in the directory of the current buffer (or of the dired buffer).
+On Windows, `claude' runs in WSL.  Bash is login+interactive so that
+~/.local/bin (where `claude' lives) is on PATH.  When `claude' exits, the
+buffer falls back to an interactive bash instead of closing.
+Prompts for an optional session name, passed as `claude --name'.
+Remote Control is enabled in the session.
+In the buffer: C-c C-e to select and copy as in any buffer, C-c C-j to
+return to terminal input, C-c C-c to send C-c."
+   (interactive)
+   (unless (require 'ghostel nil t)
+     (user-error "Package `ghostel' is not installed"))
+   (let* ((dir (expand-file-name
+                (if (or (buffer-file-name) (derived-mode-p 'dired-mode))
+                    (file-name-directory (or (buffer-file-name) default-directory))
+                  "~")))
+          (wsl-path (when *my-init--windows-p*
+                      (or (executable-find "wsl.exe")
+                          (user-error "Could not find wsl.exe")))))
+     (when (file-remote-p dir)
+       (user-error "Cannot launch claude in remote directory %s" dir))
+     (let* ((claude-cmd (my-init--claude-command-with-optional-name dir))
+            ;; COLORTERM: environment variables do not cross wsl.exe, and
+            ;; claude would fall back to 256 colors.
+            (bash-args (list "--login" "-i" "-c"
+                             (format "export COLORTERM=truecolor; %s; exec bash --login -i"
+                                     claude-cmd)))
+            (buffer (generate-new-buffer
+                     (format "*claude: %s*"
+                             (file-name-nondirectory (directory-file-name dir))))))
+       (with-current-buffer buffer
+         (setq default-directory dir))
+       ;; Display first: ghostel sizes the terminal to the window.
+       (pop-to-buffer buffer)
+       (if wsl-path
+           (ghostel-exec buffer wsl-path
+                         (append (list "--cd" dir "-e" "bash") bash-args))
+         (ghostel-exec buffer "bash" bash-args))
+       (message "claude started in %s" dir))))
+
  ;; === wsl bash (Windows only: launching WSL from Windows Emacs)
 
  ;; to install WSL on Windows :
@@ -732,13 +790,14 @@ msys2 :      [m] external or [y] in buffer
 git bash :   [g] external or [i] in buffer (Windows native equivalents)
 wsl shell :  [w] external, [n] external as Windows Terminal tab,
              [s] in buffer (comint) or [a] in buffer (eat, supports TUIs)
-claude :     [l] WSL Windows Terminal tab running claude (with Remote Control)
+claude :     [l] WSL Windows Terminal tab or [k] in buffer (both with Remote Control)
 "
      ("a" #'my/open-wsl-shell-in-emacs--eat)
      ("c" #'my/open-cmd-shell-external)
      ("d" #'my/open-cmd-shell-in-emacs)
      ("e" #'eshell)
      ("i" #'my/open-git-bash-in-emacs)
+     ("k" #'my/open-claude-in-emacs)
      ("l" #'my/open-wsl-claude-in-wt-tab)
      ("g" #'my/open-git-bash-external)
      ("n" #'my/open-wsl-shell-in-wt-tab)
@@ -757,12 +816,13 @@ claude :     [l] WSL Windows Terminal tab running claude (with Remote Control)
 eshell :       [e] in buffer
 bash :         [b] in buffer (comint) or [a] in buffer (eat, supports TUIs)
 WSL terminal : [t] external (via Windows)
-claude :       [l] Windows Terminal tab running claude (with Remote Control)
+claude :       [l] Windows Terminal tab or [k] in buffer (both with Remote Control)
 bashrc :       [r] open WSL .bashrc
 "
      ("a" #'my/open-bash-in-emacs--eat)
      ("b" #'my/open-bash-in-emacs)
      ("e" #'eshell)
+     ("k" #'my/open-claude-in-emacs)
      ("l" #'my/open-wsl-claude-in-wt-tab-from-wsl)
      ("r" #'my/open-wsl-bashrc)
      ("t" #'my/open-wsl-shell-external-from-wsl)))
