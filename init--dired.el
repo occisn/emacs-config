@@ -613,6 +613,11 @@ files)."
                  (start (max 0 (- count k))))
             (mapconcat #'identity (nthcdr start lines) "\n")))
 
+        (decode (bytes)
+          "Return BYTES as readable text: guess encoding, remove Windows line endings."
+          (decode-coding-string (replace-regexp-in-string "\r$" "" bytes)
+                                'undecided))
+
         (count-lines-via-wc (file)
           (when (executable-find "wc")
             (with-temp-buffer
@@ -664,12 +669,12 @@ files)."
              (insert (format "Size:        %s bytes\n" size))
              (insert (format "Total lines: %d\n" total-lines))
              (insert (format "\n=== First %d line(s) ===\n" n))
-             (insert head-block)
+             (insert (decode head-block))
              (unless (or (string= "" head-block)
                          (string-suffix-p "\n" head-block))
                (insert "\n"))
              (insert (format "\n=== Last %d line(s) ===\n" n))
-             (insert tail-block)
+             (insert (decode tail-block))
              (unless (or (string= "" tail-block)
                          (string-suffix-p "\n" tail-block))
                (insert "\n")))

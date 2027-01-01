@@ -396,9 +396,8 @@ window of the other frame."
 
  ;; icons for ibuffer C-x C-b, not be confounded with C-x b
  (use-package all-the-icons-ibuffer
-   :commands (list-buffers)
+   :hook (ibuffer-mode . all-the-icons-ibuffer-mode)
    :config
-   (all-the-icons-ibuffer-mode 1)
    (my-init--message-package-loaded "all-the-icons-ibuffer"))
 
  (defun my/kill-all-buffers-except-stars ()

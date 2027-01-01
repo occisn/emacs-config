@@ -331,7 +331,7 @@
 
  (add-hook 'powerlanguage-mode-hook
            (lambda ()
-             (setq outline-regexp "// === ")
+             (setq-local outline-regexp "// === ")
              (outline-minor-mode)
              (display-line-numbers-mode 1)))
 

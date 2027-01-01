@@ -157,8 +157,10 @@ M-x doc-view-clear-cache   [c]lears cache
  (use-package csv-mode
    :mode ("\\.[Cc][Ss][Vv]\\'" . csv-mode)
    :config
-   ;; (setq csv-separators '("," ";" "|" " "))
-   (setq csv-separators (append '(";") csv-separators))
+   ;; `setq' would have no effect on `csv-separators':
+   (customize-set-variable 'csv-separators (cons ";" (remove ";" csv-separators)))
+   ;; use only the separator of the file, otherwise 1,5;2,5 has four fields
+   (add-hook 'csv-mode-hook #'csv-guess-set-separator)
    (my-init--message-package-loaded "csv-mode")
    
    ;; C-c C-M-a: align only visible part

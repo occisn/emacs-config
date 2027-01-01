@@ -19,7 +19,7 @@
 
  (add-hook 'sql-mode-hook 
            (lambda ()
-             (setq outline-regexp "-- === ")
+             (setq-local outline-regexp "-- === ")
              (outline-minor-mode)))
 
  ;; show line number on the left:
