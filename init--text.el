@@ -265,8 +265,9 @@ Version 2019-12-02"
      ("l'Ecole" "l'École")
      ("L'Ecole" "L'École")
 
-     ("u(1)" "①")
-     ("u(2)" "②")
+     ;; only letters and digits: u(1) would never be expanded
+     ("ucercle1" "①")
+     ("ucercle2" "②")
      
      ("oeil" "œil")
      ("oeuf" "œuf")
@@ -311,15 +312,13 @@ Version 2019-12-02"
      ("uévolue" "↝")
 
      ;; mathematical symbols:
-     ("u+-" "±")
-     ("u<>" "≠")
      ("uM" "M̄")
      ("udif" "≠")
      ("udiff" "≠")
      ("udifferent" "≠")
      ("udifférent" "≠")
      ("udiv" "÷")
-     ("udivision " "÷")
+     ("udivision" "÷")
      ("uemptyset" "∅")
      ("uensemblevide" "∅")
      ("uenv" "≃")
