@@ -797,7 +797,7 @@ With a prefix argument, perform `macroexpand-all' instead."
             (end (cdr bounds))
             (expansion
              (funcall expand
-                      (first
+                      (car
                        (read-from-string
                         (buffer-substring beg end))))))
        (if (eq major-mode 'emacs-lisp-macroexpand-mode)

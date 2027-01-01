@@ -21,9 +21,18 @@
    (unless (executable-find "gnuplot")
      (my-init--warning "!! gnuplot not found in PATH")))
 
+ ;; Windows: show curves in a window of gnuplot, not inside Emacs. The package
+ ;; inserts images when it sees the prompt `gnuplot>', which gnuplot does not
+ ;; print on Windows when started by Emacs: no curve would be shown.
+ ;; GNUTERM is the terminal used by gnuplot if the script sets none.
+ (defvar gnuplot-inline-image-mode)     ; to avoid compilation warning
+ (when *my-init--windows-p*
+   (setq gnuplot-inline-image-mode nil)
+   (unless (getenv "GNUTERM")
+     (setenv "GNUTERM" "windows")))
+
  (use-package gnuplot-mode
    :mode ("\\.[Gg][Pp]\\'" . gnuplot-mode)
-   :requires 'gnuplot
    :init
    (setq gnuplot-program *gnuplot-program*)
    (when (my-init--directory-exists-p *gnuplot-directory*)
@@ -44,9 +53,10 @@
 ^Gnuplot hydra:
 ^--------------
 
-You can run the plot command either directly (by M-x gnuplot-run-buffer), or with the (customizable) shortcut C-c C-c
-
-You can also send commands to gnuplot using C-c C-b (send buffer to gnuplot) or C-c C-r (send region to gnuplot), but the error reporting isn’t as helpful with these functions.
+C-c C-b to send the whole buffer to gnuplot
+C-c C-r to send the region
+C-c C-l to send the current line
+C-c C-e to show the gnuplot buffer, with its error messages
 
 (end)"
    ;; ("e" #'a-function)

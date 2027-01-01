@@ -537,6 +537,8 @@ Requires my/html-to-org.
    "Convert Org-mode region to Markdown and copy to clipboard.
 With prefix argument NO-TOC, suppress table of contents."
    (interactive)
+   ;; before the `let' below: it binds variables defined by the export code
+   (require 'ox-md)
    (if (use-region-p)
        (let* ((region-start (region-beginning))
               (region-end (region-end))

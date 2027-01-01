@@ -1072,8 +1072,11 @@ Shall be used in the 'config' section of each package."
    (with-eval-after-load 'sql
      (load (file-name-sans-extension (concat init-dir "init--lang-sql.el")) nil nil nil t))
 
-   (with-eval-after-load 'gnuplot-mode
-     (load (file-name-sans-extension (concat init-dir "init--lang-gnuplot.el")) nil nil nil t)))
+   ;; `gnuplot-mode' is defined by both packages: the first one loaded counts
+   (dolist (package '(gnuplot gnuplot-mode))
+     (with-eval-after-load package
+       (unless (fboundp 'hydra-gnuplot/body)
+         (load (file-name-sans-extension (concat init-dir "init--lang-gnuplot.el")) nil nil nil t)))))
 
  (my-init--load-additional-init-file "init--magit.el")
  (my-init--load-additional-init-file "init--hydras.el")
