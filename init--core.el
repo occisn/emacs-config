@@ -113,7 +113,37 @@ Inspiration: http://ergoemacs.org/emacs/emacs_dired_open_file_in_ext_apps.html "
         (lambda (fpath)
           (let* ((cmd (funcall build-cmd-fn fpath)))
             (call-process-shell-command cmd nil 0)))
-        file-list))))) ; end of init section
+        file-list))))
+
+ (defun my-init--single-marked-file (action)
+   "Return the only marked file in dired, or else the file on current line.
+ACTION says what is attempted, for error messages (for instance: \"unzip\")."
+   (unless (derived-mode-p 'dired-mode)
+     (error "Trying to %s when not in dired-mode." action))
+   (let ((files-list (dired-get-marked-files)))
+     (when (> (length files-list) 1)
+       (error "Trying to %s with several files selected." action))
+     (car files-list)))
+
+ (defun my-init--clipboard-image-to-file (file)
+   "Save the image in clipboard as FILE, and wait until it is done.
+Uses ImageMagick on Windows, and xclip on Linux.
+(v1, available in occisn/emacs-utils GitHub repository + adaptations)"
+   (let ((file (expand-file-name file)) ; the shell does not expand a quoted ~
+         (tool (if *my-init--windows-p* "ImageMagick" "xclip")))
+     (when (and *my-init--windows-p*
+                (not (my-init--file-exists-p *imagemagick-convert-program*)))
+       (error "Unable to paste image from clipboard to file, since *imagemagick-convert-program* does not contain valid content: %s" *imagemagick-convert-program*))
+     (message "Pasting image from clipboard to %s with %s." file tool)
+     (call-process-shell-command
+      (if *my-init--windows-p*
+          (concat "\"" *imagemagick-convert-program* "\" clipboard: \"" file "\"")
+        (concat "xclip -selection clipboard -t image/png -o > " (shell-quote-argument file))))
+     ;; the shell creates an empty file when xclip fails:
+     (when (equal 0 (file-attribute-size (file-attributes file)))
+       (delete-file file))
+     (unless (file-exists-p file)
+       (error "No image could be pasted from clipboard with %s" tool))))) ; end of init section
 
 
 ;;; ===

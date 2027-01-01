@@ -419,30 +419,12 @@ Uses ImageMagick.
    (unless (derived-mode-p 'dired-mode)
      (error "Trying to paste image from clipboard while not in dired-mode"))
 
-   (cl-labels ((paste-image-from-clipboard-to-file-with-imagemagick (destination-file-with-path)
-                 "Paste image from clipboard fo file DESTINATION-FILE-WITH-PATH with ImageMagick.
-(v1, available in occisn/emacs-utils GitHub repository + adaptations)"
-                 (if *my-init--windows-p*
-                     (progn
-                       (unless (my-init--file-exists-p *imagemagick-convert-program*)
-                         (error "Unable to paste image from clipboard to file, since *imagemagick-convert-program* does not contain valid content: %s" *imagemagick-convert-program*))
-                       (let ((cmd (concat "\"" *imagemagick-convert-program* "\" " "clipboard: " destination-file-with-path)))
-                         (message "Pasting image from clipboard to %s with ImageMagick." destination-file-with-path)
-                         (call-process-shell-command cmd)))
-                   ;; Linux: use xclip to get image from clipboard
-                   (let ((cmd (concat "xclip -selection clipboard -t image/png -o > " (shell-quote-argument destination-file-with-path))))
-                     (message "Pasting image from clipboard to %s with xclip." destination-file-with-path)
-                     (call-process-shell-command cmd))))) ; end of labels definition
-
-     (let* ((file-short-name (read-string "File name without suffix: "))
-            (suffix ".png")
-            (destination-file-with-path1 (concat default-directory file-short-name suffix))
-            (destination-file-with-path2 (concat "\"" destination-file-with-path1 "\"")))
-
-       (paste-image-from-clipboard-to-file-with-imagemagick destination-file-with-path2)
-       (revert-buffer)                               ; update dired
-       (dired-goto-file destination-file-with-path1) ; cursor on created file
-       (message "Image in clipboard pasted to %s" destination-file-with-path1))))
+   (let* ((file-short-name (read-string "File name without suffix: "))
+          (destination-file (concat default-directory file-short-name ".png")))
+     (my-init--clipboard-image-to-file destination-file)
+     (revert-buffer)                    ; update dired
+     (dired-goto-file destination-file) ; cursor on created file
+     (message "Image in clipboard pasted to %s" destination-file)))
 
  ;; === (11) Recent files
 

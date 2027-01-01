@@ -39,37 +39,28 @@ w   to resize cell
    (interactive)
    (unless (my-init--file-exists-p *unzip-program*)
      (error "Unable to use unzip since no program defined: %s" *unzip-program*))
-   (unless (derived-mode-p 'dired-mode)
-     (error "Trying to unzip when not in dired-mode."))
-   (when (> (length (dired-get-marked-files)) 1)
-     (error "Trying to unzip several files."))
-   (cl-labels ((replace-linux-slash-with-two-windows-slashes (path)
-                 "Return PATH string after having replaced slashes by two backslashes.
-For instance: abc/def --> abc\\def. On Linux, returns PATH unchanged."
-                 (my-init--replace-linux-slash-with-two-windows-slashes path)))
-     (let* ((files-list (dired-get-marked-files))
-            (file-full-name (car files-list))
-            (file-full-name-slash-OK-accents-OK (replace-linux-slash-with-two-windows-slashes file-full-name))
-            (file-directory (file-name-directory file-full-name))
-            (file-name (file-name-nondirectory file-full-name))
-            (file-name-without-extension (file-name-base file-full-name))
-            (output-directory
-             (if (y-or-n-p "Create directory?")
-                 (concat file-directory (read-string "create directory: " file-name-without-extension))
-               file-directory))
-            (output-directory-slash-OK-accents-OK (replace-linux-slash-with-two-windows-slashes output-directory))
-            (cmd (concat "\"" *unzip-program* "\""
-                         " x " "\"" file-full-name-slash-OK-accents-OK "\""
-                         " -aou -y"
-                         " -o" "\"" output-directory-slash-OK-accents-OK "\""))
-            ;; Example of cmd line: 7z e "C:\Users\...\Downloads\emacs-26.2.tar" -y -o"C:\Users\...\Downloads\emacs-26.2"
-            ;; https://info.nrao.edu/computing/guide/file-access-and-archiving/7zip/7z-7za-command-line-guide
-            )
-       (message "Unzipping %s by %s..." file-name (file-name-nondirectory *unzip-program*))
-       (message "%s" (shell-command-to-string cmd))
-       ;; (call-process-shell-command cmd nil 0)
-       (revert-buffer)
-       (message "... unzip finished."))))
+   (let* ((file-full-name (my-init--single-marked-file "unzip"))
+          (file-full-name-slash-OK-accents-OK (my-init--replace-linux-slash-with-two-windows-slashes file-full-name))
+          (file-directory (file-name-directory file-full-name))
+          (file-name (file-name-nondirectory file-full-name))
+          (file-name-without-extension (file-name-base file-full-name))
+          (output-directory
+           (if (y-or-n-p "Create directory?")
+               (concat file-directory (read-string "create directory: " file-name-without-extension))
+             file-directory))
+          (output-directory-slash-OK-accents-OK (my-init--replace-linux-slash-with-two-windows-slashes output-directory))
+          (cmd (concat "\"" *unzip-program* "\""
+                       " x " "\"" file-full-name-slash-OK-accents-OK "\""
+                       " -aou -y"
+                       " -o" "\"" output-directory-slash-OK-accents-OK "\""))
+          ;; Example of cmd line: 7z e "C:\Users\...\Downloads\emacs-26.2.tar" -y -o"C:\Users\...\Downloads\emacs-26.2"
+          ;; https://info.nrao.edu/computing/guide/file-access-and-archiving/7zip/7z-7za-command-line-guide
+          )
+     (message "Unzipping %s by %s..." file-name (file-name-nondirectory *unzip-program*))
+     (message "%s" (shell-command-to-string cmd))
+     ;; (call-process-shell-command cmd nil 0)
+     (revert-buffer)
+     (message "... unzip finished.")))
 
  (defun my/zip-content-of-current-directory ()
    "Zip content of current directory into a zip archive.
@@ -79,26 +70,22 @@ For instance: abc/def --> abc\\def. On Linux, returns PATH unchanged."
      (error "Unable to use unzip since no program defined: %s" *unzip-program*))
    (unless (derived-mode-p 'dired-mode)
      (error "Trying to zip when not in dired-mode."))
-   (cl-labels ((replace-linux-slash-with-two-windows-slashes (path)
-                 "Return PATH string after having replaced slashes by two backslashes.
-For instance: abc/def --> abc\\def. On Linux, returns PATH unchanged."
-                 (my-init--replace-linux-slash-with-two-windows-slashes path)))
-     (let* ((current-directory-slash-OK-accents-OK (replace-linux-slash-with-two-windows-slashes default-directory))
-            (archive-name (concat (read-string "Archive name (without zip suffix): " "archive") ".zip"))
-            (cmd (concat "\"" *unzip-program* "\""
-                         " a -tzip "
-                         "\"" current-directory-slash-OK-accents-OK archive-name "\""
-                         " "
-                         "\"" current-directory-slash-OK-accents-OK "*.*\""
-                         " -r"))
-            ;; Example of cmd line: "c:\Users\...\7-ZipPortable\App\7-Zip64\7z.exe" a -tzip "c:\Users\...\Downloads\test\archive.zip" "c:\Users\...\Downloads\test\*.*" -r
-            ;; https://info.nrao.edu/computing/guide/file-access-and-archiving/7zip/7z-7za-command-line-guide
-            )
-       (message "Zipping %S with %s" current-directory-slash-OK-accents-OK (file-name-nondirectory *unzip-program*))
-       ;; (call-process-shell-command cmd nil t)
-       (message "%s" (shell-command-to-string cmd))
-       (revert-buffer)
-       (message "... zip finished."))))
+   (let* ((current-directory-slash-OK-accents-OK (my-init--replace-linux-slash-with-two-windows-slashes default-directory))
+          (archive-name (concat (read-string "Archive name (without zip suffix): " "archive") ".zip"))
+          (cmd (concat "\"" *unzip-program* "\""
+                       " a -tzip "
+                       "\"" current-directory-slash-OK-accents-OK archive-name "\""
+                       " "
+                       "\"" current-directory-slash-OK-accents-OK "*.*\""
+                       " -r"))
+          ;; Example of cmd line: "c:\Users\...\7-ZipPortable\App\7-Zip64\7z.exe" a -tzip "c:\Users\...\Downloads\test\archive.zip" "c:\Users\...\Downloads\test\*.*" -r
+          ;; https://info.nrao.edu/computing/guide/file-access-and-archiving/7zip/7z-7za-command-line-guide
+          )
+     (message "Zipping %S with %s" current-directory-slash-OK-accents-OK (file-name-nondirectory *unzip-program*))
+     ;; (call-process-shell-command cmd nil t)
+     (message "%s" (shell-command-to-string cmd))
+     (revert-buffer)
+     (message "... zip finished.")))
 
  (defun my/list-zip-content ()
    "List the content of zip file on dired line.
@@ -106,25 +93,16 @@ For instance: abc/def --> abc\\def. On Linux, returns PATH unchanged."
    (interactive)
    (unless (my-init--file-exists-p *unzip-program*)
      (error "Unable to list content of zip file since no program defined: %s" *unzip-program*))
-   (unless (derived-mode-p 'dired-mode)
-     (error "Trying to list content of zip file when not in dired-mode."))
-   (when (> (length (dired-get-marked-files)) 1)
-     (error "Trying to list the content of several files."))
-   (cl-labels ((replace-linux-slash-with-two-windows-slashes (path)
-                 "Return PATH string after having replaced slashes by two backslashes.
-For instance: abc/def --> abc\\def. On Linux, returns PATH unchanged."
-                 (my-init--replace-linux-slash-with-two-windows-slashes path)))
-     (let* ((files-list (dired-get-marked-files))
-            (file-full-name (car files-list))
-            (file-full-name-slash-OK-accents-OK (replace-linux-slash-with-two-windows-slashes file-full-name))
-            (file-name (file-name-nondirectory file-full-name))
-            (cmd (concat "\"" *unzip-program* "\""
-                         " l " "\"" file-full-name-slash-OK-accents-OK "\"")))
-       (message "Listing content of %s by %s..." file-name (file-name-nondirectory *unzip-program*))
-       ;; (shell-command-to-string cmd)
-       (shell-command cmd nil nil)
-       (revert-buffer)
-       (message "... zip content listing finished."))))
+   (let* ((file-full-name (my-init--single-marked-file "list content of zip file"))
+          (file-full-name-slash-OK-accents-OK (my-init--replace-linux-slash-with-two-windows-slashes file-full-name))
+          (file-name (file-name-nondirectory file-full-name))
+          (cmd (concat "\"" *unzip-program* "\""
+                       " l " "\"" file-full-name-slash-OK-accents-OK "\"")))
+     (message "Listing content of %s by %s..." file-name (file-name-nondirectory *unzip-program*))
+     ;; (shell-command-to-string cmd)
+     (shell-command cmd nil nil)
+     (revert-buffer)
+     (message "... zip content listing finished.")))
 
  (defun my/zip-add-to-archive-present-in-same-directory () 
    "Add to archive present in same directory.
@@ -675,28 +653,27 @@ With CHOOSE-PRINTER non-nil, choose the printer.  See `my/print-buffer'."
  (unless (my-init--file-exists-p *tesseract-exe*)
    (my-init--warning "!! *tesseract.exe* is nil or does not exist: %s" *tesseract-exe*))
 
+ (defun my-init--insert-tesseract-text (image-file)
+   "Insert at point the text read in IMAGE-FILE by Tesseract; point stays before it."
+   (let* ((output-base (make-temp-file (concat *temp-directory* "ocr-output-")))
+          (output-file (concat output-base ".txt")) ; Tesseract adds the extension
+          (cmd (format "\"%s\" --tessdata-dir \"%s\" \"%s\" \"%s\" -l fra" *tesseract-exe* *tesseract-tessdata-dir* image-file output-base)))
+     (unwind-protect
+         (progn
+           (call-process-shell-command cmd nil t)
+           (unless (file-exists-p output-file)
+             (error "OCR output file does not exist: %s" output-file))
+           (insert-file-contents output-file))
+       (dolist (file (list output-base output-file))
+         (when (file-exists-p file) (delete-file file))))))
+
  (defun my/insert-ocr-clipboard ()
    "Insert in current buffer the result of OCR performed on clipboard content (which is supposed to be a snapshot of text).
 Uses Tesseract and ImageMagick.
 (v1, available in occisn/emacs-utils GitHub repository)"
    (interactive)
 
-   (cl-labels ((paste-image-from-clipboard-to-file-with-imagemagick (destination-file-with-path)
-                 "Paste image from clipboard fo file DESTINATION-FILE-WITH-PATH with ImageMagick.
-(v1, available in occisn/emacs-utils GitHub repository + adaptations)"
-                 (if *my-init--windows-p*
-                     (progn
-                       (unless (my-init--file-exists-p *imagemagick-convert-program*)
-                         (error "Unable to paste image from clipboard to file, since *imagemagick-convert-program* does not contain valid content: %s" *imagemagick-convert-program*))
-                       (let ((cmd (concat "\"" *imagemagick-convert-program* "\" " "clipboard: " destination-file-with-path)))
-                         (message "Pasting image from clipboard to %s with ImageMagick." destination-file-with-path)
-                         (call-process-shell-command cmd nil 0)))
-                   ;; Linux: use xclip to get image from clipboard
-                   (let ((cmd (concat "xclip -selection clipboard -t image/png -o > " (shell-quote-argument destination-file-with-path))))
-                     (message "Pasting image from clipboard to %s with xclip." destination-file-with-path)
-                     (call-process-shell-command cmd nil 0))))
-
-               (invert-image-if-dark-background (image-file)
+   (cl-labels ((invert-image-if-dark-background (image-file)
                  "Invert IMAGE-FILE in place when it has light text on a dark background.
 This guards against a Tesseract 4 defect, and is a no-op on Tesseract 5.
 
@@ -754,111 +731,78 @@ behaviour. A capture on mid-grey (mean 0.56) is correctly left alone."
      ;; 4 — is a dark-themed window; see `invert-image-if-dark-background' above.
      ;; A scan never has that problem, and Tesseract 5 no longer has it either.
      (let* ((tmp-file-1 (make-temp-file (concat *temp-directory* "ocr-")))
-            (tmp-file-2 (concat (format "%s" tmp-file-1) ".png"))
-            (tmp-file-3 (make-temp-file (concat *temp-directory* "ocr-output-")))
-            (tmp-file-4 (concat (format "%s" tmp-file-3) ".txt"))
-            (cmd (format "\"%s\" --tessdata-dir \"%s\" \"%s\" \"%s\" -l fra" *tesseract-exe* *tesseract-tessdata-dir* tmp-file-2 tmp-file-3)))
+            (tmp-file-2 (concat (format "%s" tmp-file-1) ".png")))
 
-       (paste-image-from-clipboard-to-file-with-imagemagick tmp-file-2)
-       (unless (file-exists-p tmp-file-2) (sleep-for 0.5))
-       (unless (file-exists-p tmp-file-2) (error "File with pasted image does not exist, even after 0.5 s sleep: %s" tmp-file-2))
-       (invert-image-if-dark-background tmp-file-2)
-       (call-process-shell-command cmd nil t)
-       (if (file-exists-p tmp-file-4)
-           (insert-file-contents tmp-file-4)
-         (error "OCR output file does not exist: %s" tmp-file-4))  
-       
-       (message "OCR of clipboard via Tesseract")
-
-       (when (file-exists-p tmp-file-1) (delete-file tmp-file-1))
-       (when (file-exists-p tmp-file-2) (delete-file tmp-file-2))
-       (when (file-exists-p tmp-file-4) (delete-file tmp-file-4)))))
+       (unwind-protect
+           (progn
+             (my-init--clipboard-image-to-file tmp-file-2)
+             (invert-image-if-dark-background tmp-file-2)
+             (my-init--insert-tesseract-text tmp-file-2)
+             (message "OCR of clipboard via Tesseract"))
+         (when (file-exists-p tmp-file-1) (delete-file tmp-file-1))
+         (when (file-exists-p tmp-file-2) (delete-file tmp-file-2))))))
 
  (defun my/scanned-pdf-to-txt ()
    "Convert scanned PDF file on dired line to text buffer.
 Uses Imagemagick and Tesseract.
 (v4, available in occisn/emacs-utils GitHub repository)"
    (interactive)
-   
-   (unless (derived-mode-p 'dired-mode)
-     (error "Scanned pdf to txt: not in dired mode."))
-   (when (> (length (dired-get-marked-files)) 1)
-     (error "Scanned pdf to txt: more than 1 file has been selected."))
+   (let* ((file-full-name (my-init--single-marked-file "convert scanned pdf to txt"))
+          (file-full-name-slash-OK-accents-OK (my-init--replace-linux-slash-with-two-windows-slashes file-full-name))
+          ;; (file-directory (file-name-directory file-full-name))
+          (file-name (file-name-nondirectory file-full-name))
+          ;; (file-name-slash-OK-accents-OK (my-init--replace-linux-slash-with-two-windows-slashes file-name))
+          ;; (file-name-without-extension (file-name-base file-full-name))
 
-   (cl-labels ((replace-linux-slash-with-two-windows-slashes (path)
-                 "Return PATH string after having replaced slashes by two backslashes.
-For instance: abc/def --> abc\\def. On Linux, returns PATH unchanged."
-                 (my-init--replace-linux-slash-with-two-windows-slashes path)))
+          (cmd1 (concat "\"" *imagemagick-convert-program* "\" " "-density 300x300 " "\"" file-full-name-slash-OK-accents-OK "\"" " " *temp-directory* "zabcd-%03d.jpg"))
+          )
+
+     ;; Unlike `my/insert-ocr-clipboard', this function really does read scans,
+     ;; so the scanned-document settings apply: `-density 300x300' above already
+     ;; matches the 300 dpi found to work best for 10-12pt
+     ;; scanned text. The one flag not carried over is `--psm 11', which on
+     ;; degraded scans of forms and quotes recovered figures in narrow
+     ;; right-aligned columns that the default psm 3 missed. Worth trying here,
+     ;; but only against real scans of your own: it has not been measured on
+     ;; this code path, and on clean input it is a regression.
+
+     ;; Stale pages from a previous run would otherwise be globbed in below and
+     ;; silently appended to this document: the JPEGs are named by page number
+     ;; only, so a shorter PDF inherits the tail of the longer one before it.
+     (dolist (stale (file-expand-wildcards (concat *temp-directory* "zabcd-*.jpg")))
+       (delete-file stale))
+
+     ;; step 1: convert pdf to jpg with ImageMagick
+     (message "Scanned pdf to txt STEP 1: convert pdf to jpg with ImageMagick")
+     ;; Synchronous (DESTINATION nil, not 0). With 0 the conversion is detached
+     ;; and the wildcard expansion below runs against a directory ImageMagick is
+     ;; still filling, yielding a truncated document — or an empty one — with no
+     ;; error raised.
+     (call-process-shell-command cmd1 nil nil)
+
+     ;; step 2: convert jpg to txt with Tesseract
+     (message "Scanned pdf to txt STEP 2: convert jpg to txt with Tesseract")
      
-     (let* ((files-list (dired-get-marked-files))
-            (file-full-name (car files-list))
-            (file-full-name-slash-OK-accents-OK (replace-linux-slash-with-two-windows-slashes file-full-name))
-            ;; (file-directory (file-name-directory file-full-name))
-            (file-name (file-name-nondirectory file-full-name))
-            ;; (file-name-slash-OK-accents-OK (replace-linux-slash-with-two-windows-slashes file-name))
-            ;; (file-name-without-extension (file-name-base file-full-name))
+     (let* ((txt-buffer (generate-new-buffer (format "*Text content of scanned pdf file %s (my/scanned-pdf-to-txt x)*" file-name)))
+            (image-files (file-expand-wildcards (concat *temp-directory* "zabcd-*.jpg")))
+            (page-count 0))
 
-            (cmd1 (concat "\"" *imagemagick-convert-program* "\" " "-density 300x300 " "\"" file-full-name-slash-OK-accents-OK "\"" " " *temp-directory* "zabcd-%03d.jpg"))
-            )
+       ;; No pages means ImageMagick failed (a missing Ghostscript delegate for
+       ;; PDF is the usual cause). Say so, rather than opening an empty buffer
+       ;; that looks like a PDF with no readable text.
+       (unless image-files
+         (error "my/scanned-pdf-to-txt: ImageMagick produced no page image from %s" file-name))
 
-       ;; Unlike `my/insert-ocr-clipboard', this function really does read scans,
-       ;; so the scanned-document settings apply: `-density 300x300' above already
-       ;; matches the 300 dpi found to work best for 10-12pt
-       ;; scanned text. The one flag not carried over is `--psm 11', which on
-       ;; degraded scans of forms and quotes recovered figures in narrow
-       ;; right-aligned columns that the default psm 3 missed. Worth trying here,
-       ;; but only against real scans of your own: it has not been measured on
-       ;; this code path, and on clean input it is a regression.
-
-       ;; Stale pages from a previous run would otherwise be globbed in below and
-       ;; silently appended to this document: the JPEGs are named by page number
-       ;; only, so a shorter PDF inherits the tail of the longer one before it.
-       (dolist (stale (file-expand-wildcards (concat *temp-directory* "zabcd-*.jpg")))
-         (delete-file stale))
-
-       ;; step 1: convert pdf to jpg with ImageMagick
-       (message "Scanned pdf to txt STEP 1: convert pdf to jpg with ImageMagick")
-       ;; Synchronous (DESTINATION nil, not 0). With 0 the conversion is detached
-       ;; and the wildcard expansion below runs against a directory ImageMagick is
-       ;; still filling, yielding a truncated document — or an empty one — with no
-       ;; error raised.
-       (call-process-shell-command cmd1 nil nil)
-
-       ;; step 2: convert jpg to txt with Tesseract
-       (message "Scanned pdf to txt STEP 2: convert jpg to txt with Tesseract")
+       (switch-to-buffer txt-buffer)
        
-       (let* ((txt-buffer (generate-new-buffer (format "*Text content of scanned pdf file %s (my/scanned-pdf-to-txt x)*" file-name)))
-              (image-files (file-expand-wildcards (concat *temp-directory* "zabcd-*.jpg")))
-              (page-count 0))
-
-         ;; No pages means ImageMagick failed (a missing Ghostscript delegate for
-         ;; PDF is the usual cause). Say so, rather than opening an empty buffer
-         ;; that looks like a PDF with no readable text.
-         (unless image-files
-           (error "my/scanned-pdf-to-txt: ImageMagick produced no page image from %s" file-name))
-
-         (switch-to-buffer txt-buffer)
+       (dolist (image-file1 image-files)
          
-         (dolist (image-file1 image-files)
-           
-           (setq page-count (+ page-count 1))
-           (insert (format "------ PAGE %s -------\n\n" page-count))
-           (let* ((tmp-file-3 (make-temp-file (concat *temp-directory* "ocr-output-")))
-                  (tmp-file-4 (concat (format "%s" tmp-file-3) ".txt"))
-                  (cmd2 (format "\"%s\" --tessdata-dir \"%s\" \"%s\" \"%s\" -l fra" *tesseract-exe* *tesseract-tessdata-dir* image-file1 tmp-file-3)))
-
-             (call-process-shell-command cmd2 nil t)
-
-             (if (file-exists-p tmp-file-4)
-                 (progn
-                   (insert-file-contents tmp-file-4)
-                   (goto-char (point-max)))
-               
-               (error "my/scanned-pdf-to-txt: OCR output file does not exist: %s" tmp-file-4))
-
-             (when (file-exists-p tmp-file-4) (delete-file tmp-file-4)))) ; end of dolist
-         
-         (goto-char (point-min)))))) ; end of defun
+         (setq page-count (+ page-count 1))
+         (insert (format "------ PAGE %s -------\n\n" page-count))
+         (my-init--insert-tesseract-text image-file1)
+         (goto-char (point-max))) ; end of dolist
+       
+       (goto-char (point-min))))) ; end of defun
 
  ) ; end of init section
 

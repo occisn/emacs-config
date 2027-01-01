@@ -80,54 +80,34 @@
      (interactive)
      (unless (derived-mode-p 'org-mode)
        (error "Trying to paste image from clipboard while not in org-mode"))
-     (cl-labels ((string-remove-surrounding-quotes (s)
-                   "Remove quotes at the beginning and at the end of a string.
-(v1, available in occisn/elisp-utils GitHub repository)"
-                   (aprogn
-                    s
-                    (string-remove-prefix "\"" it)
-                    (string-remove-suffix "\"" it)))
-                 (paste-image-from-clipboard-to-file-with-imagemagick (destination-file-with-path)
-                   "Paste image from clipboard fo file DESTINATION-FILE-WITH-PATH with ImageMagick.
-(v1, available in occisn/emacs-utils GitHub repository + adaptations)"
-                   (if *my-init--windows-p*
-                       (progn
-                         (unless (my-init--file-exists-p *imagemagick-convert-program*)
-                           (error "Unable to paste image from clipboard to file, since *imagemagick-convert-program* does not contain valid content: %s" *imagemagick-convert-program*))
-                         (let ((cmd (concat "\"" *imagemagick-convert-program* "\" " "clipboard: " destination-file-with-path)))
-                           (message "Pasting image from clipboard to %s with ImageMagick." destination-file-with-path)
-                           (call-process-shell-command cmd nil 0)))
-                     ;; Linux: use xclip to get image from clipboard
-                     (let ((cmd (concat "xclip -selection clipboard -t image/png -o > " (shell-quote-argument destination-file-with-path))))
-                       (message "Pasting image from clipboard to %s with xclip." destination-file-with-path)
-                       (call-process-shell-command cmd nil 0))))) ; end of labels definitions
-       (let* (
-              ;; Ask for sub-directory name ; if "pics" already exists, propose it as default
-              (subdirectory-name
-               (if (file-directory-p (concat default-directory "pics/"))
-                   (read-string "Subdirectory: " "pics")
-                 (read-string "Subdirectory: ")))
-              (subdirectory-path
-               (if (string= "" subdirectory-name)
-                   default-directory
-                 (let ((res (concat default-directory subdirectory-name "/")))
-                   (unless (file-directory-p res)
-                     (make-directory res)
-                     (message "Creating directory \"%s\" within %s" subdirectory-name default-directory))
-                   res)))
-              ;; Ask for file name:
-              (file-short-name (concat
-                                (read-string "File name without date-hour completion and suffix (default:pic): " nil nil "pic")
-                                (format-time-string "_%Y%m%d_%H%M%S")
-                                ".png"))
-              ;; Build destination path:
-              (destination-file-with-path (concat "\"" subdirectory-path file-short-name "\"")))
-         ;; Paste to file:
-         (paste-image-from-clipboard-to-file-with-imagemagick destination-file-with-path)
-         ;; Add link:
-         (org-insert-link t (concat "file:" (string-remove-surrounding-quotes destination-file-with-path)))
-         ;; (org-display-inline-images)
-         )))) ; end of defun
+     (let* (
+            ;; Ask for sub-directory name ; if "pics" already exists, propose it as default
+            (subdirectory-name
+             (if (file-directory-p (concat default-directory "pics/"))
+                 (read-string "Subdirectory: " "pics")
+               (read-string "Subdirectory: ")))
+            (subdirectory-path
+             (if (string= "" subdirectory-name)
+                 default-directory
+               (let ((res (concat default-directory subdirectory-name "/")))
+                 (unless (file-directory-p res)
+                   (make-directory res)
+                   (message "Creating directory \"%s\" within %s" subdirectory-name default-directory))
+                 res)))
+            ;; Ask for file name:
+            (file-short-name (concat
+                              (read-string "File name without date-hour completion and suffix (default:pic): " nil nil "pic")
+                              (format-time-string "_%Y%m%d_%H%M%S")
+                              ".png"))
+            ;; Build destination path:
+            (destination-file-with-path (concat subdirectory-path file-short-name)))
+       ;; Paste to file:
+       (my-init--clipboard-image-to-file destination-file-with-path)
+       ;; Add link:
+       (org-insert-link t (concat "file:" destination-file-with-path))
+       ;; (org-display-inline-images)
+       (message "Image pasted as link to %s -- C-c C-x C-v to show or hide images in the buffer"
+                (file-relative-name destination-file-with-path))))) ; end of defun
  ) ; end of init section
 
 (my-init--with-duration-measured-section 
