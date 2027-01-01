@@ -582,112 +582,135 @@ With prefix argument NO-TOC, suppress table of contents."
    "Convert Markdown region to Org-mode and copy to clipboard."
    (interactive)
    (if (use-region-p)
-       (let* ((region-start (region-beginning))
-              (region-end (region-end))
-              (markdown-content (buffer-substring-no-properties region-start region-end))
-              (org-content
-               (with-temp-buffer
-                 (insert markdown-content)
-                 (goto-char (point-min))
-                 ;; Convert headers
-                 (while (re-search-forward "^\\(#+\\) \\(.*\\)$" nil t)
-                   (replace-match (concat (make-string (length (match-string 1)) ?*) 
-                                          " " (match-string 2))))
-                 ;; Convert bold **text** to temporary marker first
-                 (goto-char (point-min))
-                 (while (re-search-forward "\\*\\*\\([^*]+\\)\\*\\*" nil t)
-                   (replace-match "⟨BOLD⟩\\1⟨/BOLD⟩"))
-                 ;; Convert italic *text* to /text/
-                 (goto-char (point-min))
-                 (while (re-search-forward "\\*\\([^*]+\\)\\*" nil t)
-                   (replace-match "/\\1/"))
-                 ;; Convert italic _text_ to /text/
-                 (goto-char (point-min))
-                 (while (re-search-forward "_\\([^_]+\\)_" nil t)
-                   (replace-match "/\\1/"))
-                 ;; Now convert bold markers to org format
-                 (goto-char (point-min))
-                 (while (re-search-forward "⟨BOLD⟩\\([^⟨]+\\)⟨/BOLD⟩" nil t)
-                   (replace-match "*\\1*"))
-                 ;; Convert code `text` to =text=
-                 (goto-char (point-min))
-                 (while (re-search-forward "`\\([^`]+\\)`" nil t)
-                   (replace-match "=\\1="))
-                 ;; Convert links [text](url) to [[url][text]]
-                 (goto-char (point-min))
-                 (while (re-search-forward "\\[\\([^]]+\\)\\](\\([^)]+\\))" nil t)
-                   (replace-match "[[\\2][\\1]]"))
-                 (buffer-string))))
-         (kill-new org-content)
+       (progn
+         (kill-new (my--markdown-to-org-convert
+                    (buffer-substring-no-properties (region-beginning) (region-end))))
          (message "Region converted to Org-mode and copied to clipboard"))
      (message "No region selected")))
 
  (defun my--markdown-to-org-convert (text)
-   "Convert markdown TEXT to org-mode format."
+   "Convert markdown TEXT to org-mode format.
+Code, link addresses and escaped characters are first replaced by
+placeholders, so that the marks they contain are not converted; they are
+put back at the end."
+   (require 'org-src) ; for `org-escape-code-in-string'
    (with-temp-buffer
      (insert text)
-     (goto-char (point-min))
-     
-     ;; Convert headers (# to *)
-     (while (re-search-forward "^\\(#+\\) " nil t)
-       (replace-match (make-string (length (match-string 1)) ?*) nil nil nil 1))
-     
-     ;; Convert code blocks FIRST (```lang to #+BEGIN_SRC lang)
-     ;; Track if we're opening or closing blocks
-     (goto-char (point-min))
-     (let ((in-block nil))
-       (while (re-search-forward "^```\\([a-zA-Z0-9_+-]*\\)[ \t]*$" nil t)
-         (let ((lang (match-string 1)))
-           (if in-block
-               (progn
-                 (replace-match "#+END_SRC")
-                 (setq in-block nil))
-             (replace-match (format "#+BEGIN_SRC %s" lang))
-             (setq in-block t)))))
-     
-     ;; Convert bold and italic in one pass to avoid interference
-     ;; First handle bold: **text** or __text__ -> use placeholder
-     (goto-char (point-min))
-     (while (re-search-forward "\\*\\*\\([^*\n]+?\\)\\*\\*" nil t)
-       (replace-match "⚿BOLD⚿\\1⚿BOLD⚿"))
-     (goto-char (point-min))
-     (while (re-search-forward "__\\([^_\n]+?\\)__" nil t)
-       (replace-match "⚿BOLD⚿\\1⚿BOLD⚿"))
-     
-     ;; Now handle italic: *text* or _text_ -> /text/
-     (goto-char (point-min))
-     (while (re-search-forward "\\*\\([^*\n]+?\\)\\*" nil t)
-       (replace-match "/\\1/"))
-     (goto-char (point-min))
-     (while (re-search-forward "_\\([^_\n]+?\\)_" nil t)
-       (replace-match "/\\1/"))
-     
-     ;; Replace bold placeholders with org-mode bold
-     (goto-char (point-min))
-     (while (re-search-forward "⚿BOLD⚿\\([^⚿]+?\\)⚿BOLD⚿" nil t)
-       (replace-match "*\\1*"))
-     
-     ;; Convert inline code (`code` to ~code~)
-     (goto-char (point-min))
-     (while (re-search-forward "`\\([^`]+\\)`" nil t)
-       (replace-match "~\\1~"))
-     
-     ;; Convert links ([text](url) to [[url][text]])
-     (goto-char (point-min))
-     (while (re-search-forward "\\[\\([^]]+\\)\\](\\([^)]+\\))" nil t)
-       (replace-match "[[\\2][\\1]]"))
-     
-     ;; Convert unordered lists (- or * to -)
-     (goto-char (point-min))
-     (while (re-search-forward "^\\([ \t]*\\)[*+-] " nil t)
-       (replace-match "\\1- "))
-     
-     ;; Convert images (![alt](url) to [[url]])
-     (goto-char (point-min))
-     (while (re-search-forward "!\\[\\([^]]*\\)\\](\\([^)]+\\))" nil t)
-       (replace-match "[[\\2]]"))
-     
+     (let* ((kept (make-hash-table))
+            ;; address, possibly with (parentheses), then optional "title"
+            (address "(\\(\\(?:[^()\n]\\|([^()\n]*)\\)+?\\)\\(?:[ \t]+\"[^\"\n]*\"\\)?)")
+            (keep (lambda (string)
+                    "Store STRING and return its placeholder."
+                    (let ((n (hash-table-count kept)))
+                      (puthash n string kept)
+                      (format "\U0010FF00%d\U0010FF01" n))))
+            (convert (lambda (regexp function)
+                       "Replace each match of REGEXP by the result of FUNCTION."
+                       (goto-char (point-min))
+                       (while (re-search-forward regexp nil t)
+                         (replace-match (save-match-data (funcall function)) t t)))))
+
+       ;; Code blocks (```lang to #+BEGIN_SRC lang); an unclosed one goes to the end
+       (goto-char (point-min))
+       (while (re-search-forward
+               "^\\([ \t]*\\)\\(```+\\|~~~+\\)[ \t]*\\([^ \t\n`]*\\)[^`\n]*\\(?:\n\\|\\'\\)" nil t)
+         (let* ((start (match-beginning 0))
+                (indent (match-string 1))
+                (fence (match-string 2))
+                (lang (match-string 3))
+                (code-start (point))
+                (closed (re-search-forward
+                         (concat "^[ \t]*" (regexp-quote fence) "+[ \t]*$") nil t))
+                (code-end (if closed (match-beginning 0) (point-max)))
+                (end (if closed (point) (point-max)))
+                (code (org-escape-code-in-string
+                       (buffer-substring-no-properties code-start code-end))))
+           (delete-region start end)
+           (goto-char start)
+           (insert (funcall keep
+                            (concat indent "#+BEGIN_SRC"
+                                    (unless (string= lang "") (concat " " lang)) "\n"
+                                    code
+                                    (unless (or (string= code "") (string-suffix-p "\n" code)) "\n")
+                                    indent "#+END_SRC")))))
+
+       ;; Inline code (`code` to ~code~) and escaped characters (\* to *)
+       (funcall convert
+                "\\\\\\([][\\`*_{}()#+.!|<>~-]\\)\\|\\(`+\\)\\([^`]\\|[^`]\\(?:.\\|\n.\\)*?[^`]\\)\\2"
+                (lambda ()
+                  (funcall keep
+                           (or (match-string 1)
+                               (let* ((code (string-trim (match-string 3)))
+                                      (mark (if (string-search "~" code) "=" "~")))
+                                 (concat mark code mark))))))
+
+       ;; Images with a link ([![alt](image)](url) to [[url][image]])
+       (funcall convert (concat "\\[!\\[[^]]*\\]" address "\\]" address)
+                (lambda ()
+                  (funcall keep (format "[[%s][%s]]" (match-string 2) (match-string 1)))))
+
+       ;; Images (![alt](url) to [[url]])
+       (funcall convert (concat "!\\[[^]]*\\]" address)
+                (lambda () (funcall keep (format "[[%s]]" (match-string 1)))))
+
+       ;; Links ([text](url) to [[url][text]]); marks in the text are converted below
+       (funcall convert (concat "\\[\\([^][]+\\)\\]" address)
+                (lambda ()
+                  (concat (funcall keep (format "[[%s][" (match-string 2)))
+                          (match-string 1)
+                          (funcall keep "]]"))))
+
+       ;; Bare addresses
+       (funcall convert "https?://[^] \t\n<>\"*`\U0010FF00]*[^] \t\n<>\"*`\U0010FF00_.,;:!?)]"
+                (lambda () (funcall keep (match-string 0))))
+
+       ;; Unordered lists (* or + to -), before italic: same star
+       (funcall convert "^\\([ \t]*\\)[*+] " (lambda () (concat (match-string 1) "- ")))
+
+       ;; Bold and italic, longest marks first. As in Org, a mark inside a word
+       ;; (my_big_file) or next to a space (2 * 3) is an ordinary character.
+       (dolist (marks '(("***" "*/" "/*") ("___" "*/" "/*")
+                        ("**" "*" "*") ("__" "*" "*")
+                        ("*" "/" "/") ("_" "/" "/")))
+         (let* ((mark (regexp-quote (nth 0 marks)))
+                (char (substring (nth 0 marks) 0 1))
+                (edge (concat "[^ \t\n" char "]")))
+           (goto-char (point-min))
+           (while (re-search-forward
+                   (concat "\\(?:^\\|[^[:alnum:]" char "]\\)\\(" mark "\\)"
+                           "\\(" edge "\\|" edge "\\(?:.\\|\n[ \t]*[^ \t\n]\\)*?" edge "\\)"
+                           "\\(" mark "\\)\\(?:$\\|[^[:alnum:]" char "]\\)")
+                   nil t)
+             (let ((end (copy-marker (match-end 3))))
+               (replace-match (funcall keep (nth 2 marks)) t t nil 3)
+               (replace-match (funcall keep (nth 1 marks)) t t nil 1)
+               (goto-char end)
+               (set-marker end nil)))))
+
+       ;; Headers (# to *), last: their stars would be taken for bold, italic or list marks
+       (funcall convert "^\\(#+\\) "
+                (lambda () (concat (make-string (length (match-string 1)) ?*) " ")))
+
+       ;; Put back what was kept; it may itself contain placeholders
+       (goto-char (point-min))
+       (while (re-search-forward "\U0010FF00\\([0-9]+\\)\U0010FF01" nil t)
+         (let ((start (match-beginning 0)))
+           (replace-match (gethash (string-to-number (match-string 1)) kept "") t t)
+           (goto-char start))))
+
      (buffer-string)))
+
+ (ert-deftest my--markdown-to-org-convert ()
+   :tags '(init)
+   (dolist (case '(("## T\n**b** *i* `c`" . "** T\n*b* /i/ ~c~")
+                   ("* one *i*\n  + two" . "- one /i/\n  - two")
+                   ("my_big_file, 2 * 3 * 4, _a_b_" . "my_big_file, 2 * 3 * 4, /a_b/")
+                   ("***x*** **a *b* c**" . "*/x/* *a /b/ c*")
+                   ("`a_b_c *x*` \\*y\\*" . "~a_b_c *x*~ *y*")
+                   ("```sh\n# a_b_c\n* d\n```" . "#+BEGIN_SRC sh\n# a_b_c\n,* d\n#+END_SRC")
+                   ("![alt](a_b_c.png) [**x**](u_v_w)" . "[[a_b_c.png]] [[u_v_w][*x*]]")
+                   ("see http://h/a_b_c" . "see http://h/a_b_c")))
+     (should (string= (cdr case) (my--markdown-to-org-convert (car case))))))
 
  (defun my/paste-markdown-as-org ()
    "Paste clipboard content, converting from markdown to org-mode format."
