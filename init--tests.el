@@ -81,16 +81,18 @@
  (require 'server)
  (unless (and server-process
               (eq (process-status server-process) 'listen))
-   ;; This Emacs has no server. Before starting one, get rid of a possibly
-   ;; stale connection file: if nothing real answers through it, it is a
-   ;; leftover, and `server-start' would otherwise warn and refuse to start.
-   ;; (Caveat: if several Emacs run on Windows under the same HOME, this makes
-   ;; the last one started own the name "server".)
-   (unless (ignore-errors (server-eval-at server-name '(emacs-pid)))
+   ;; This Emacs has no server.
+   (if (ignore-errors (server-eval-at server-name '(emacs-pid)))
+       ;; Another Emacs, already open, has the server: leave it.  Otherwise
+       ;; `server-start' would refuse and open a *Warnings* window.
+       (my-init--message2 "Emacs server not started: another Emacs already has it")
+     ;; Nothing real answers: before starting the server, get rid of a possibly
+     ;; stale connection file, since `server-start' would otherwise warn and
+     ;; refuse to start.
      (let ((inhibit-message t))          ; silence "No connection file ..."
-       (server-force-delete)))
-   (server-start)
-   (my-init--message2 "Emacs server started"))
+       (server-force-delete))
+     (server-start)
+     (my-init--message2 "Emacs server started")))
 
  ;; Note: I have not managed to open an .org file from Windows Explorer by double-click:
  ;; some tricks allow managing spaces in filename, but not accents.
