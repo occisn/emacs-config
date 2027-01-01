@@ -120,14 +120,6 @@ Creates the file if it doesn't exist."
          (find-file main-file)
        (error "File does not exist: %s" main-file))))
 
- (add-hook 'c-mode-hook
-           (lambda ()
-             (local-set-key (kbd "C-c m") #'my/jump-to-c-main)))
-
- (add-hook 'c-ts-mode-hook
-           (lambda ()
-             (local-set-key (kbd "C-c m") #'my/jump-to-c-main)))
-
  ;; === add h header guard
 
  (defun my/insert-cpp-header-guard ()
@@ -148,41 +140,27 @@ If filename begins with a digit, prefix with X_."
      (goto-char (point-min))
      (forward-line 2)))
 
- (add-hook 'c-mode-hook
-           (lambda ()
-             (local-set-key (kbd "C-c h") #'my/insert-cpp-header-guard)))
-
- (add-hook 'c-ts-mode-hook
-           (lambda ()
-             (local-set-key (kbd "C-c h") #'my/insert-cpp-header-guard)))
-
  ;; === stand-alone & compile
+
+ (defconst *my-init--gcc-flags* "-Wall -Wextra -Werror -O3 -std=c2x -pedantic"
+   "Flags used to compile a single C file.")
+
+ (defun my-init--c-compile-and-run-current-file (compiler flags)
+   "Save current file, then compile it with COMPILER and FLAGS, and run it."
+   (let ((source-file (buffer-file-name)))
+     (if (null source-file)
+         (message "Buffer is not visiting a file!")
+       (let* ((file-name (file-name-nondirectory source-file))
+              (exe-file (concat (file-name-sans-extension file-name) (if *my-init--windows-p* ".exe" "")))
+              (run-cmd (if *my-init--windows-p* exe-file (concat "./" exe-file)))
+              (compile-command (format "%s %s -o %s %s && %s" compiler flags exe-file file-name run-cmd)))
+         (save-buffer)
+         (compile compile-command)))))
 
  (defun my/c-save-compile-and-run-c-file ()
    "Compile and execute the current C file using gcc."
    (interactive)
-   (let* ((flags "-Wall -Wextra -Werror -O3 -std=c2x -pedantic")
-          (source-file (buffer-file-name))
-          (file-name (file-name-nondirectory source-file))
-          (exe-file (concat (file-name-sans-extension file-name) (if *my-init--windows-p* ".exe" "")))
-          (run-cmd (if *my-init--windows-p* exe-file (concat "./" exe-file)))
-          (compile-command (format "gcc %s -o %s %s && %s"
-                                   flags
-                                   exe-file
-                                   file-name
-                                   run-cmd)))
-     (if source-file
-         (progn
-           (save-buffer)
-           (compile compile-command))
-       (message "Buffer is not visiting a file!"))))
-
- ;; (add-hook 'c-mode-hook
- ;;           (lambda ()
- ;;             (local-set-key (kbd "C-c C-r") #'my/c-save-compile-and-run-c-file)))
- ;; (add-hook 'c-ts-mode-hook
- ;;           (lambda ()
- ;;             (local-set-key (kbd "C-c C-r") #'my/c-save-compile-and-run-c-file)))
+   (my-init--c-compile-and-run-current-file "gcc" *my-init--gcc-flags*))
 
  ;; === stand-alone & shell
 
@@ -195,128 +173,87 @@ If filename begins with a digit, prefix with X_."
    (eshell)
    (other-window -1))
 
+ (defun my-init--c-compile-and-run-current-file-in-eshell (compiler flags)
+   "Save current file, then compile it with COMPILER and FLAGS in eshell, and run it."
+   (save-buffer)
+   (my--eshell-cd-to-directory-of-current-buffer-if-not-the-case)
+   (let* ((file-name (file-name-nondirectory buffer-file-name))
+          (exe-file (concat (file-name-sans-extension file-name) (if *my-init--windows-p* ".exe" ""))))
+     (my--eshell-send-cmd (format "%s %s %s -o %s && time ./%s" compiler file-name flags exe-file exe-file))))
+
  (defun my/compile-and-execute-current-c-buffer-in-eshell ()
    "Save and compile current C file in eshell"
    (interactive)
-   (save-buffer)
-   (my--eshell-cd-to-directory-of-current-buffer-if-not-the-case)
-   (let* (
-          ;; (eshell-buffer (get-buffer "*eshell*"))
-          (flags "-Wall -Wextra -Werror -O3 -std=c2x -pedantic")
-          (file-name (file-name-nondirectory buffer-file-name))
-          (file-name-without-extension (file-name-sans-extension file-name))
-          (exe-ext (if *my-init--windows-p* ".exe" ""))
-          (cmd (concat "gcc " file-name " " flags " -o " file-name-without-extension exe-ext " && time ./" file-name-without-extension exe-ext)))
-     (my--eshell-send-cmd cmd)))
+   (my-init--c-compile-and-run-current-file-in-eshell "gcc" *my-init--gcc-flags*))
 
  ;; === project & compile
+
+ (defun my-init--c-compile-in-makefile-directory (command)
+   "Run COMMAND in the closest directory with a Makefile, upwards."
+   (let ((makefile-dir (locate-dominating-file default-directory "Makefile")))
+     (if (null makefile-dir)
+         (message "No Makefile found in current or parent directories!")
+       (let ((default-directory makefile-dir)
+             (compile-command command)) ; so as not to change its global value
+         (save-some-buffers t)
+         (compile compile-command)))))
 
  (defun compile-makefile-project ()
    "Compile using make the executable specified in the Makefile."
    (interactive)
-   (let* ((makefile-dir (locate-dominating-file default-directory "Makefile"))
-          (default-directory (or makefile-dir default-directory))
-          (compile-command "make"))
-     (if makefile-dir
-         (progn
-           (save-some-buffers t)
-           (compile compile-command))
-       (message "No Makefile found in current or parent directories!"))))
-
- (add-hook 'c-mode-hook
-           (lambda ()
-             (local-set-key (kbd "C-c C-c") #'compile-makefile-project)))
- (add-hook 'c-ts-mode-hook
-           (lambda ()
-             (local-set-key (kbd "C-c C-c") #'compile-makefile-project)))
+   (my-init--c-compile-in-makefile-directory "make"))
 
  (defun my/compile-and-run-makefile-project ()
    "Compile using make and run the executable specified in the Makefile."
    (interactive)
-   (let* ((makefile-dir (locate-dominating-file default-directory "Makefile"))
-          (default-directory (or makefile-dir default-directory))
-          (compile-command "make && make run"))
-     (if makefile-dir
-         (progn
-           (save-some-buffers t)
-           (compile compile-command))
-       (message "No Makefile found in current or parent directories!"))))
-
- ;; (add-hook 'c-mode-hook
- ;;           (lambda ()
- ;;             (local-set-key (kbd "C-c C-m") #'my/compile-and-run-makefile-project)))
- ;; (add-hook 'c-ts-mode-hook
- ;;           (lambda ()
- ;;             (local-set-key (kbd "C-c C-m") #'my/compile-and-run-makefile-project)))
+   (my-init--c-compile-in-makefile-directory "make && make run"))
 
  (defun my/test-makefile-project ()
    "Test using the Makefile."
    (interactive)
-   (let* ((makefile-dir (locate-dominating-file default-directory "Makefile"))
-          (default-directory (or makefile-dir default-directory))
-          (compile-command "make test"))
-     (if makefile-dir
-         (progn
-           (save-some-buffers t)
-           (compile compile-command))
-       (message "No Makefile found in current or parent directories!"))))
-
- ;; (add-hook 'c-mode-hook
- ;;           (lambda ()
- ;;             (local-set-key (kbd "C-c C-t") #'my/test-makefile-project)))
- ;; (add-hook 'c-ts-mode-hook
- ;;           (lambda ()
- ;;             (local-set-key (kbd "C-c C-t") #'my/test-makefile-project)))
+   (my-init--c-compile-in-makefile-directory "make test"))
 
  ;; === projectile and command
+
+ (defun my-init--c-projectile-run (command)
+   "Run COMMAND in the project root."
+   (projectile-with-default-dir (projectile-project-root)
+     (projectile-run-compilation command)))
 
  (defun my/c-projectile-make ()
    "Run 'make' in the project root."
    (interactive)
-   (projectile-with-default-dir (projectile-project-root)
-     (projectile-run-compilation "make")))
- (add-hook 'c-mode-hook
-           (lambda ()
-             (local-set-key (kbd "C-c C-m") #'my/c-projectile-make)))
- (add-hook 'c-ts-mode-hook
-           (lambda ()
-             (local-set-key (kbd "C-c C-m") #'my/c-projectile-make)))
+   (my-init--c-projectile-run "make"))
 
  (defun my/c-projectile-make-run ()
    "Run 'make run' in the project root."
    (interactive)
-   (projectile-with-default-dir (projectile-project-root)
-     (projectile-run-compilation "make run")))
- (add-hook 'c-mode-hook
-           (lambda ()
-             (local-set-key (kbd "C-c C-r") #'my/c-projectile-make-run)))
- (add-hook 'c-ts-mode-hook
-           (lambda ()
-             (local-set-key (kbd "C-c C-r") #'my/c-projectile-make-run)))
+   (my-init--c-projectile-run "make run"))
 
  (defun my/c-projectile-make-test ()
    "Run 'make test' in the project root."
    (interactive)
-   (projectile-with-default-dir (projectile-project-root)
-     (projectile-run-compilation "make test")))
- (add-hook 'c-mode-hook
-           (lambda ()
-             (local-set-key (kbd "C-c C-t") #'my/c-projectile-make-test)))
- (add-hook 'c-ts-mode-hook
-           (lambda ()
-             (local-set-key (kbd "C-c C-t") #'my/c-projectile-make-test)))
+   (my-init--c-projectile-run "make test"))
 
  (defun my/c-projectile-make-clean ()
    "Run 'make clean' in the project root."
    (interactive)
-   (projectile-with-default-dir (projectile-project-root)
-     (projectile-run-compilation "make clean")))
- (add-hook 'c-mode-hook
-           (lambda ()
-             (local-set-key (kbd "C-c C-l") #'my/c-projectile-make-clean)))
- (add-hook 'c-ts-mode-hook
-           (lambda ()
-             (local-set-key (kbd "C-c C-l") #'my/c-projectile-make-clean)))
+   (my-init--c-projectile-run "make clean"))
+
+ ;; === keys
+
+ (defun my-init--c-set-keys ()
+   "Set the keys common to C and C++."
+   (local-set-key (kbd "C-c m") #'my/jump-to-c-main)
+   (local-set-key (kbd "C-c h") #'my/insert-cpp-header-guard)
+   (local-set-key (kbd "C-c C-c") #'compile-makefile-project)
+   (local-set-key (kbd "C-c C-m") #'my/c-projectile-make)
+   (local-set-key (kbd "C-c C-r") #'my/c-projectile-make-run)
+   (local-set-key (kbd "C-c C-t") #'my/c-projectile-make-test)
+   (local-set-key (kbd "C-c C-l") #'my/c-projectile-make-clean))
+
+ (dolist (hook '(c-mode-hook c-ts-mode-hook))
+   (add-hook hook #'my-init--c-set-keys))
 
  ;; === my/dired-clean-build-artifacts
 
@@ -324,84 +261,76 @@ If filename begins with a digit, prefix with X_."
  
  ;; === Abbrev for C
 
- (defun my-init--c-abbrev ()
+ (define-skeleton c-main-skeleton 
+   "C main skeleton"
+   nil
+   "int main(void)\n{\n" > _ "\n" > "return EXIT_SUCCESS;\n" > "}\n")
 
+ (define-skeleton c-while-loop-skeleton
+   "Insert a while loop structure"
+   nil
+   > "while (" _ ") {" \n
+   > \n
+   "}" >)
+
+ (define-skeleton c-for-loop-skeleton
+   "Insert a for loop structure"
+   nil
+   > "for (" _ "; ; ) {" \n
+   > \n
+   "}" >)
+
+ (define-skeleton c-include-skeleton
+   "Insert includes"
+   nil
+   "#include <stdlib.h>\n#include <stdio.h>\n#include <string.h>\n\n")
+
+ (define-skeleton c-if-skeleton
+   "Insert an if structure"
+   nil
+   > "if (" _ ") {" \n > \n "}" >)
+
+ (define-skeleton c-if-else-skeleton
+   "Insert an if structure"
+   nil
+   > "if (" _ ") {" \n > \n > "} else {" \n \n "}" >)
+
+ (define-skeleton c-err-skeleton
+   "Insert an error message"
+   nil
+   > "fprintf(stderr, \"" _ "\\n\");" >)
+
+ (define-skeleton c-flush-skeleton
+   "Insert a flush instruction"
+   nil
+   > "fflush(stdout);\n" >)
+
+ (defun my-init--c-define-abbrevs (abbrevs)
+   "Define ABBREVS in the abbrev table of current mode, and activate them.
+ABBREVS is a list of (NAME . SKELETON)."
    (abbrev-mode 1)
+   (dolist (abbrev abbrevs)
+     (define-abbrev local-abbrev-table (car abbrev) "" (cdr abbrev))))
 
-   (define-skeleton c-main-skeleton 
-     "C main skeleton"
-     nil
-     "int main(void)\n{\n" > _ "\n" > "return EXIT_SUCCESS;\n" > "}\n")
+ (defconst *my-init--c-common-abbrevs*
+   '(("cmain" . c-main-skeleton)
+     ("cwhile" . c-while-loop-skeleton)
+     ("cfor" . c-for-loop-skeleton)
+     ("cinclude" . c-include-skeleton)
+     ("cif" . c-if-skeleton)
+     ("cifelse" . c-if-else-skeleton))
+   "Abbreviations common to C and C++.")
 
-   
-   (define-skeleton c-while-loop-skeleton
-     "Insert a while loop structure"
-     nil
-     > "while (" _ ") {" \n
-     > \n
-     "}" >)
+ (defconst *my-init--c-only-abbrevs*
+   '(("cerr" . c-err-skeleton)
+     ("cflush" . c-flush-skeleton))
+   "Abbreviations for C only.")
 
-   
-   (define-skeleton c-for-loop-skeleton
-     "Insert a for loop structure"
-     nil
-     > "for (" _ "; ; ) {" \n
-     > \n
-     "}" >)
+ (dolist (hook '(c-mode-hook c-ts-mode-hook))
+   (add-hook hook (lambda ()
+                    (my-init--c-define-abbrevs
+                     (append *my-init--c-common-abbrevs* *my-init--c-only-abbrevs*)))))
 
-   (define-skeleton c-include-skeleton
-     "Insert includes"
-     nil
-     "#include <stdlib.h>\n#include <stdio.h>\n#include <string.h>\n\n")
-   
-   (define-skeleton c-if-skeleton
-     "Insert an if structure"
-     nil
-     > "if (" _ ") {" \n > \n "}" >)
-
-   (define-skeleton c-if-else-skeleton
-     "Insert an if structure"
-     nil
-     > "if (" _ ") {" \n > \n > "} else {" \n \n "}" >)
-
-   (define-skeleton c-err-skeleton
-     "Insert an error message"
-     nil
-     > "fprintf(stderr, \"" _ "\\n\");" >)
-
-   (define-skeleton c-flush-skeleton
-     "Insert a flush instruction"
-     nil
-     > "fflush(stdout);\n" >))
-
- 
-
- (add-hook 'c-mode-hook
-           (lambda ()
-             (my-init--c-abbrev)
-             (define-abbrev c-mode-abbrev-table "cmain" "" 'c-main-skeleton)
-             (define-abbrev c-mode-abbrev-table "cwhile" "" 'c-while-loop-skeleton)
-             (define-abbrev c-mode-abbrev-table "cfor" "" 'c-for-loop-skeleton)
-             (define-abbrev c-mode-abbrev-table "cinclude" "" 'c-include-skeleton)
-             (define-abbrev c-mode-abbrev-table "cif" "" 'c-if-skeleton)
-             (define-abbrev c-mode-abbrev-table "cifelse" "" 'c-if-else-skeleton)
-             (define-abbrev c-mode-abbrev-table "cerr" "" 'c-err-skeleton)
-             (define-abbrev c-mode-abbrev-table "cflush" "" 'c-flush-skeleton)
-             ))
- 
- (add-hook 'c-ts-mode-hook
-           (lambda ()
-             (my-init--c-abbrev)
-             (define-abbrev c-ts-mode-abbrev-table "cmain" "" 'c-main-skeleton)
-             (define-abbrev c-ts-mode-abbrev-table "cwhile" "" 'c-while-loop-skeleton)
-             (define-abbrev c-ts-mode-abbrev-table "cfor" "" 'c-for-loop-skeleton)
-             (define-abbrev c-ts-mode-abbrev-table "cinclude" "" 'c-include-skeleton)
-             (define-abbrev c-ts-mode-abbrev-table "cif" "" 'c-if-skeleton)
-             (define-abbrev c-ts-mode-abbrev-table "cifelse" "" 'c-if-else-skeleton)
-             (define-abbrev c-ts-mode-abbrev-table "cerr" "" 'c-err-skeleton)
-             (define-abbrev c-ts-mode-abbrev-table "cflush" "" 'c-flush-skeleton)
-             ))
- 
  ;; === Occur
 
  (defun my-c-occur ()
@@ -463,10 +392,7 @@ If filename begins with a digit, prefix with X_."
  ;; === Eglot
 
  (when t
-   
-   (add-hook 'c-mode-hook 'eglot-ensure)
-   (add-hook 'c-ts-mode-hook 'eglot-ensure)
-   
+
    (use-package eglot
      :defer t           ; Load Eglot only when one of the hooks is run
      :hook
@@ -476,10 +402,12 @@ If filename begins with a digit, prefix with X_."
      :config
      ;; Optional: Add clangd to the server list explicitly if Emacs doesn't find it.
      ;; If clangd is in your PATH, this may not be strictly necessary.
+     ;; To avoid "too many errors emitted, stopping now", put in the .clangd file of the project:
+     ;;    CompileFlags:
+     ;;      Add: [-ferror-limit=0]
+     ;; (clangd has no command-line option for that, and does not start if given an unknown one)
      (add-to-list 'eglot-server-programs
                   '((c-mode c-ts-mode) . ("clangd"
-                                          ;; the following to avoid "too many errors emitted, stopping now"
-                                          "--limit-diagnostics=0"
                                           ;; the 3 following lines for cppcheck:
                                           "--background-index"
                                           "--clang-tidy"
@@ -507,14 +435,11 @@ If filename begins with a digit, prefix with X_."
    :ensure t
    :config
    ;; Configure cppcheck for C
-   (add-hook 'c-mode-hook
-             (lambda ()
-               (setq flycheck-checker 'c/c++-cppcheck)
-               (flycheck-mode)))
-   (add-hook 'c-ts-mode-hook
-             (lambda ()
-               (setq flycheck-checker 'c/c++-cppcheck)
-               (flycheck-mode))))
+   (dolist (hook '(c-mode-hook c-ts-mode-hook))
+     (add-hook hook
+               (lambda ()
+                 (setq flycheck-checker 'c/c++-cppcheck)
+                 (flycheck-mode)))))
 
  ;; === Indentation
  

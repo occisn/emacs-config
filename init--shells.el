@@ -17,11 +17,15 @@
  ;; === eshell
 
  (defun my--eshell-open-if-necessary ()
-   "Check that eshell is open. Otherwise, open it."
+   "Check that eshell is open. Otherwise, open it in another window.
+The current buffer and the selected window do not change: callers still need
+the file and the directory of the current buffer."
    (let ((eshell-buffer (get-buffer "*eshell*")))
      (unless (and eshell-buffer (buffer-live-p eshell-buffer))
        (message "eshell is not opened... opening eshell...")
-       (eshell))))
+       (save-window-excursion
+         (save-current-buffer (eshell)))
+       (display-buffer "*eshell*"))))
 
  (declare-function eshell-send-input "eshell") ; to avoid compilation warning
  (defun my--eshell-send-cmd (cmd)

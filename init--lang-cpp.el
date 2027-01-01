@@ -36,138 +36,39 @@
 
  ;; function 'my/jump-to-c-main' defined above
 
- (add-hook 'c++-mode-hook
-           (lambda ()
-             (local-set-key (kbd "C-c m") #'my/jump-to-c-main)))
-
- (add-hook 'c++-ts-mode-hook
-           (lambda ()
-             (local-set-key (kbd "C-c m") #'my/jump-to-c-main)))
-
  ;; === add hpp header guard
 
  ;; function 'my/insert-cpp-header-guard' defined above
-
- (add-hook 'c++-mode-hook
-           (lambda ()
-             (local-set-key (kbd "C-c h") #'my/insert-cpp-header-guard)))
-
- (add-hook 'c++-ts-mode-hook
-           (lambda ()
-             (local-set-key (kbd "C-c h") #'my/insert-cpp-header-guard)))
 
  ;; === stand-alone & compile
 
  ;; function 'my/create-shell-window' defined above
 
+ (defconst *my-init--gpp-flags* "-Wall -Wextra -std=c++17 -O3"
+   "Flags used to compile a single C++ file.")
+
  (defun my/cpp-save-compile-and-run-cpp-file ()
    "Compile and execute the current C++ file using g++."
    (interactive)
-   (let* ((flags "-Wall -Wextra -std=c++17 -O3")
-          (source-file (buffer-file-name))
-          (file-name (file-name-nondirectory source-file))
-          (exe-file (concat (file-name-sans-extension file-name) (if *my-init--windows-p* ".exe" "")))
-          (run-cmd (if *my-init--windows-p* exe-file (concat "./" exe-file)))
-          (compile-command (format "g++ %s -o %s %s && %s"
-                                   flags
-                                   exe-file
-                                   file-name
-                                   run-cmd)))
-     (if source-file
-         (progn
-           (save-buffer)
-           (compile compile-command))
-       (message "Buffer is not visiting a file!"))))
-
- ;; (add-hook 'c++-mode-hook
- ;;           (lambda ()
- ;;             (local-set-key (kbd "C-c C-r") #'my/cpp-save-compile-and-run-cpp-file)))
- ;; (add-hook 'c++-ts-mode-hook
- ;;           (lambda ()
- ;;             (local-set-key (kbd "C-c C-r") #'my/cpp-save-compile-and-run-cpp-file)))
+   (my-init--c-compile-and-run-current-file "g++" *my-init--gpp-flags*))
 
  ;; === stand-alone & shell
 
  (defun my/compile-and-execute-current-cpp-buffer-in-eshell ()
    "Save and compile current C++ file in eshell"
    (interactive)
-   (save-buffer)
-   (my--eshell-cd-to-directory-of-current-buffer-if-not-the-case)
-   (let* (
-          ;; (eshell-buffer (get-buffer "*eshell*"))
-          (flags "-Wall -Wextra -std=c++17 -O3")
-          (file-name (file-name-nondirectory buffer-file-name))
-          (file-name-without-extension (file-name-sans-extension file-name))
-          (exe-ext (if *my-init--windows-p* ".exe" ""))
-          (cmd (concat "g++ " file-name " " flags " -o " file-name-without-extension exe-ext " && time ./" file-name-without-extension exe-ext)))
-     (my--eshell-send-cmd cmd)))
+   (my-init--c-compile-and-run-current-file-in-eshell "g++" *my-init--gpp-flags*))
 
- ;; === project & compile
+ ;; === project & compile, projectile and commands
 
- ;; function 'compile-makefile-project' defined above
+ ;; functions defined above (C)
 
- (add-hook 'c++-mode-hook
-           (lambda ()
-             (local-set-key (kbd "C-c C-c") #'compile-makefile-project)))
- (add-hook 'c++-ts-mode-hook
-           (lambda ()
-             (local-set-key (kbd "C-c C-c") #'compile-makefile-project)))
+ ;; === keys
 
- ;; function 'my/compile-and-run-makefile-project' defined above
+ ;; function 'my-init--c-set-keys' defined above (C)
 
- ;; (add-hook 'c++-mode-hook
- ;;           (lambda ()
- ;;             (local-set-key (kbd "C-c C-m") #'my/compile-and-run-makefile-project)))
- ;; (add-hook 'c++-ts-mode-hook
- ;;           (lambda ()
- ;;             (local-set-key (kbd "C-c C-m") #'my/compile-and-run-makefile-project)))
-
- ;; function 'my/test-makefile-project' defined above
- 
- ;; (add-hook 'c++-mode-hook
- ;;           (lambda ()
- ;;             (local-set-key (kbd "C-c C-t") #'my/test-makefile-project)))
- ;; (add-hook 'c++-ts-mode-hook
- ;;           (lambda ()
- ;;             (local-set-key (kbd "C-c C-t") #'my/test-makefile-project)))
-
- ;; === projectile and commands
-
- ;; function my/c-projectile-make defined above
-
- (add-hook 'c++-mode-hook
-           (lambda ()
-             (local-set-key (kbd "C-c C-m") #'my/c-projectile-make)))
- (add-hook 'c++-ts-mode-hook
-           (lambda ()
-             (local-set-key (kbd "C-c C-m") #'my/c-projectile-make)))
-
- ;; function my/c-projectile-make-run defined above
-
- (add-hook 'c++-mode-hook
-           (lambda ()
-             (local-set-key (kbd "C-c C-r") #'my/c-projectile-make-run)))
- (add-hook 'c++-ts-mode-hook
-           (lambda ()
-             (local-set-key (kbd "C-c C-r") #'my/c-projectile-make-run)))
-
- ;; function my/c-projectile-make-test defined above
-
- (add-hook 'c++-mode-hook
-           (lambda ()
-             (local-set-key (kbd "C-c C-t") #'my/c-projectile-make-test)))
- (add-hook 'c++-ts-mode-hook
-           (lambda ()
-             (local-set-key (kbd "C-c C-t") #'my/c-projectile-make-test)))
-
- ;; function my/c-projectile-make-clean defined above
-
- (add-hook 'c++-mode-hook
-           (lambda ()
-             (local-set-key (kbd "C-c C-l") #'my/c-projectile-make-clean)))
- (add-hook 'c++-ts-mode-hook
-           (lambda ()
-             (local-set-key (kbd "C-c C-l") #'my/c-projectile-make-clean)))
+ (dolist (hook '(c++-mode-hook c++-ts-mode-hook))
+   (add-hook hook #'my-init--c-set-keys))
 
  ;; === my/dired-clean-build-artifacts
 
@@ -175,51 +76,24 @@
  
  ;; === Abbrev for C++
 
- ;; 'my-init--c-abbrev' is defined above
+ ;; 'my-init--c-define-abbrevs' is defined above
 
- (add-hook 'c++-mode-hook
-           (lambda ()
-             (my-init--c-abbrev)
-             (define-abbrev c++-mode-abbrev-table "cmain" "" 'c-main-skeleton)
-             (define-abbrev c++-mode-abbrev-table "cwhile" "" 'c-while-loop-skeleton)
-             (define-abbrev c++-mode-abbrev-table "cfor" "" 'c-for-loop-skeleton)
-             (define-abbrev c++-mode-abbrev-table "cinclude" "" 'c-include-skeleton)
-             (define-abbrev c++-mode-abbrev-table "cif" "" 'c-if-skeleton)
-             (define-abbrev c++-mode-abbrev-table "cifelse" "" 'c-if-else-skeleton)))
- 
- (add-hook 'c++-ts-mode-hook
-           (lambda ()
-             (my-init--c-abbrev)
-             (define-abbrev c++-ts-mode-abbrev-table "cmain" "" 'c-main-skeleton)
-             (define-abbrev c++-ts-mode-abbrev-table "cwhile" "" 'c-while-loop-skeleton)
-             (define-abbrev c++-ts-mode-abbrev-table "cfor" "" 'c-for-loop-skeleton)
-             (define-abbrev c++-ts-mode-abbrev-table "cinclude" "" 'c-include-skeleton)
-             (define-abbrev c++-ts-mode-abbrev-table "cif" "" 'c-if-skeleton)
-             (define-abbrev c++-ts-mode-abbrev-table "cifelse" "" 'c-if-else-skeleton)))
- 
- 
+ (dolist (hook '(c++-mode-hook c++-ts-mode-hook))
+   (add-hook hook (lambda ()
+                    (my-init--c-define-abbrevs *my-init--c-common-abbrevs*))))
+
  ;; === Occur
 
  ;; Function 'my-c-occur' is defined above.
  
  ;; === clangd
 
- (if *my-init--windows-p*
-     ;; Windows: add portable clangd to PATH
-     (if (my-init--directory-exists-p *clangd-path*)
-         (my-init--add-to-path-and-exec-path "clangd" *clangd-path*)
-       (my-init--warning "!! *clangd-path* is nil or does not exist: %s" *clangd-path*))
-   ;; Linux: clangd expected in PATH
-   (unless (executable-find "clangd")
-     (my-init--warning "!! clangd not found in PATH")))
+ ;; path to clangd: see above (C)
 
  ;; === treesitter installation
 
  ;; (treesit-library-abi-version) --> 14 ; expects version 14
 
- (unless (boundp 'treesit-language-source-alist)
-   (setq treesit-language-source-alist '()))
- 
  (add-to-list 'treesit-language-source-alist
               '(cpp "https://github.com/tree-sitter/tree-sitter-cpp"))
 
@@ -248,15 +122,13 @@
        (with-eval-after-load 'eglot
          (add-to-list
           'eglot-server-programs
-          `((c++-mode c-mode)
+          ;; C++ only: C has its own entry, with other options, in init--lang-c.el
+          `((c++-mode c++-ts-mode)
             "clangd"
             ,(concat "--query-driver=" *gpp-exe*))))
      (my-init--warning "!! g++ not found: %s" *gpp-exe*)))
 
- (add-hook 'c++-mode-hook 'eglot-ensure)
- (add-hook 'c++-ts-mode-hook 'eglot-ensure)
-
- ;; use-package eglot
+ ;; use-package eglot, which also starts eglot for C++
  ;; see C above
  
  ;; use-package company
@@ -279,20 +151,10 @@
 
  ;; === hideshow
 
- (when t
-   (add-hook 'c++-ts-mode-hook 'hs-minor-mode)
-   (add-hook 'c++-mode-hook 'hs-minor-mode)
-   
-   (setq hs-hide-comments-when-hiding-all t)
-   (setq hs-isearch-open t) ; Automatically open folded code during isearch
+ (add-hook 'c++-ts-mode-hook 'hs-minor-mode)
+ (add-hook 'c++-mode-hook 'hs-minor-mode)
 
-   ;; Key bindings
-   (global-set-key (kbd "C-c f t") 'hs-toggle-hiding)
-   (global-set-key (kbd "C-c f r") 'hs-hide-level-recursive)
-   (global-set-key (kbd "C-c f s") 'hs-show-block)
-   (global-set-key (kbd "C-c f h") 'hs-hide-block)
-   (global-set-key (kbd "C-c f S") 'hs-show-all)
-   (global-set-key (kbd "C-c f H") 'hs-hide-all))
+ ;; settings and keys: see above (C)
 
  ;; === alternative: ts-fold (not available with use-package)
 
