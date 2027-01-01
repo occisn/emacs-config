@@ -911,16 +911,26 @@ If there are several ones, open their directory, on the shortest name."
 
  (defun my/delete-fasl-files ()
    "Delete all FASL files in the current dired directory.
-(v1 as of 2025-10-31)"
+The files are listed first, and a confirmation is asked.
+(v2 as of 2027-01-01)"
    (interactive)
-   (let ((files (directory-files default-directory t "\\.fasl$")))
-     (if files
-         (progn
-           (dolist (file files)
-             (delete-file file))
-           (revert-buffer)
-           (message "Deleted %d fasl file(s)" (length files)))
-       (message "No fasl file identified."))))
+   (unless (derived-mode-p 'dired-mode)
+     (user-error "This command must be run from a dired buffer"))
+   (let* ((files (directory-files default-directory t "\\.fasl$"))
+          (names (mapcar #'file-name-nondirectory files)))
+     (cond
+      ((null files)
+       (message "No fasl file identified."))
+      ((dired-mark-pop-up " *Fasl files to delete*" 'delete names #'y-or-n-p
+                          (if (cdr names)
+                              (format "Delete these %d fasl files? " (length names))
+                            (format "Delete %s? " (car names))))
+       (dolist (file files)
+         (delete-file file))
+       (revert-buffer)
+       (message "Deleted %d fasl file(s)" (length files)))
+      (t
+       (message "No file deleted.")))))
 
  ;; ===
  ;; === (CL) show *slime-compilation* buffer

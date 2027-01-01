@@ -85,9 +85,11 @@ Instead, a message tells when that prompt would have been shown."
 
  ;; and:
  (defun my/kill-buffer-and-dired-jump ()
-   "Closes buffer and dired-jump."
+   "Closes buffer and dired-jump.
+A buffer without file is left open, since its content would be lost."
    (interactive)
-   (let ((file-name buffer-file-name))
+   (let ((file-name (or buffer-file-name
+                        (user-error "This buffer has no file: it is left open"))))
      (kill-buffer)
      (dired (file-name-directory file-name))))
 

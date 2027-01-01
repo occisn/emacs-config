@@ -556,6 +556,11 @@ Works from dired or nov buffer."
           (output (concat (file-name-sans-extension source) ext)))
      (unless (string-match-p "\\.epub\\'" source)
        (error "Not an epub file: %s" source))
+     (when (and (file-exists-p output)
+                (not (y-or-n-p (format "%s already exists. Replace it? "
+                                       (file-name-nondirectory output)))))
+       (user-error "Conversion cancelled: %s is unchanged"
+                   (file-name-nondirectory output)))
      (message "Converting %s to %s with pandoc ..."
               (file-name-nondirectory source) format)
      (redisplay)
@@ -638,13 +643,45 @@ From here, you can also copy images from the book with the C keyboard shortcut
    (my-init--warning "Could not use package markdown since emacs version is not >= 28"))
 
  (defun my/markdown-align-all-tables ()
-   "Align all markdown tables in the buffer."
+   "Align all markdown tables in the buffer.
+A table has a header line, then a delimiter line (|---|---|).  Other lines
+beginning with |, and code blocks, are left as they are: there,
+`markdown-table-align' would overwrite text."
    (interactive)
-   (save-excursion
-     (goto-char (point-min))
-     (while (re-search-forward "^|" nil t)
-       (markdown-table-align)
-       (forward-paragraph))))
+   (let ((delimiter-line "|[-:| \t]*-[-:| \t]*$"))
+     (save-excursion
+       (syntax-propertize (point-max))  ; to recognize code blocks
+       (goto-char (point-min))
+       (while (re-search-forward "^|" nil t)
+         (when (and (not (markdown-code-block-at-point-p))
+                    (markdown-table-at-point-p))
+           (goto-char (markdown-table-begin))
+           (when (and (not (looking-at-p delimiter-line))
+                      (save-excursion
+                        (forward-line 1)
+                        (looking-at-p delimiter-line)))
+             (markdown-table-align))
+           (goto-char (markdown-table-end)))))))
+
+ (ert-deftest my/markdown-align-all-tables ()
+   :tags '(init)
+   (skip-unless (require 'markdown-mode nil t))
+   (let* ((table "|a|b|\n|---|---|\n|ccc|d|\n")
+          (aligned "| a   | b |\n|-----|---|\n| ccc | d |\n")
+          (code (concat "```\n" table "```\n"))
+          (pipes "```sh\n|| exit 1\n| sort\n```\n"))
+     (dolist (case (list (cons table aligned)
+                         (cons code code)
+                         (cons pipes pipes)
+                         (cons "| a\n| b\n" "| a\n| b\n")
+                         (cons "|---|\n|---|\n" "|---|\n|---|\n")
+                         (cons (concat code "\n" table "\nend\n")
+                               (concat code "\n" aligned "\nend\n"))))
+       (with-temp-buffer
+         (insert (car case))
+         (markdown-mode)
+         (my/markdown-align-all-tables)
+         (should (string= (cdr case) (buffer-string)))))))
 
  (add-hook 'markdown-mode-hook
            (lambda ()
