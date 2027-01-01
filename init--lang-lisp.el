@@ -65,24 +65,6 @@
              (and *my-init--linux-p* *common-lisp-program* (executable-find *common-lisp-program*)))
    (my-init--warning "Common Lisp program nil or not valid: %s" *common-lisp-program*))
 
- ;; ===
- ;; === (CL) Start Common Lisp without slime ===
-
- (defun my/start-external-common-lisp ()
-   "Starts external Common Lisp."
-   (interactive)
-   (let ((cmd (concat "\"" (my-init--replace-linux-slash-with-two-windows-slashes *common-lisp-program*) "\"")))
-     (if *my-init--windows-p*
-         (w32-shell-execute "open" cmd)
-       (start-process "common-lisp" nil *common-lisp-program*))
-     (message "External Common Lisp opened.")))
-
- (defun my/start-common-lisp-as-buffer ()
-   "Starts Common Lisp within a buffer"
-   (interactive)
-   (let ((cmd (concat "\"" (my-init--replace-linux-slash-with-two-windows-slashes *common-lisp-program*) "\"")))
-     (async-shell-command cmd nil nil)))
-
  ;; ==
  ;; == (CL) Slime
 
@@ -848,21 +830,6 @@ If the target test file does not exist, create it and report via a message."
          (message "Created new test file: %s" (file-name-nondirectory target))
          (find-file target)))))
 
-
- ;; (defun my/go-to-asd ()
- ;;   "Open unique .asd file in parent directory."
- ;;   (interactive)
- ;;   (let* ((directory (file-name-directory (buffer-file-name)))
- ;;          (asd-files (directory-files (concat directory "../") nil "\\.asd$")))
- ;;     (when (null asd-files) (error "No .asd file in parent directory"))
- ;;     (if (> (length asd-files) 1)
- ;;         (progn
- ;;           (message "More than one .asd file in parent directory, jumping to directory")
- ;;           (dired (concat directory "../")))
- ;;       (progn
- ;;         (message "Opening asd file")
- ;;         (find-file (concat directory "../" (car asd-files)))))))
-
  (defun my-init--asd-files (start-dir)
    "Return the .asd files of the nearest directory holding some, or nil.
 The search goes from START-DIR upwards.  Absolute names are returned,
@@ -956,43 +923,6 @@ Otherwise, open in another window. Shows an error if compilation buffer does not
                #'my/jump-to-slime-compilation))
  ;; ===
  ;; === (CL) filter compilation report
-
- ;; (defun my/slime-compilation-delete-float-coercion-notes ()
- ;;    "Remove sections containing 'float to pointer coercion' from *slime-compilation* buffer.
- ;; (v1 as of 2025-11-01)"
- ;;    (interactive)
- ;;    (with-current-buffer "*slime-compilation*"
- ;;      (let ((inhibit-read-only t)
- ;;            (filter-string "float to pointer coercion")
- ;;            (nb-deletions 0))
- ;;        (save-excursion
- ;;          (goto-char (point-min))
- ;;          (while (re-search-forward (regexp-quote filter-string) nil t)
- ;;            (setq nb-deletions (1+ nb-deletions))
- ;;            ;; Find the start of this warning/note section
- ;;            (let ((end (line-end-position)))
- ;;              (beginning-of-line)
- ;;              ;; Search backward for the section start (typically a blank line or buffer start)
- ;;              (while (and (not (bobp))
- ;;                          (not (looking-at "^$"))
- ;;                          (looking-at "^[; ]"))
- ;;                (forward-line -1))
- ;;              (when (looking-at "^$")
- ;;                (forward-line 1))
- ;;              (let ((start (point)))
- ;;                ;; Search forward for section end (blank line or end of buffer)
- ;;                (goto-char end)
- ;;                (while (and (not (eobp))
- ;;                            (not (looking-at "^$")))
- ;;                  (forward-line 1))
- ;;                (delete-region start (point))))))
- ;;        (beginning-of-buffer)
- ;;        (cond ((= 0 nb-deletions)
- ;;               (message "No deletion performed."))
- ;;              ((= 1 nb-deletions)
- ;;               (message "1 deletion performed."))
- ;;              (t
- ;;               (message "%s deletions performed" nb-deletions))))))
 
  (defun my/slime-compilation-delete-some-compilation-notes ()
    "Remove sections containing certain compiler warnings from *slime-compilation* buffer.

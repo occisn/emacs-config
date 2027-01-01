@@ -229,8 +229,6 @@ is nil, go through ORIG-FUN, hence through the Windows association."
        (message "Opening this dired directory in file manager")
        (call-process "xdg-open" nil 0 nil dir)))))
 
- (defalias 'my/open-current-dired-directory-in-windows-explorer
-   #'my/open-current-dired-directory-in-file-manager)
  ;; available in dired hydra
 
  (when *my-init--wsl-p*

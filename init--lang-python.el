@@ -9,13 +9,8 @@
  t
  "Python language"
 
- ;; see "PYTHON IN PATH" above
+ ;; see "PYTHON IN PATH" in init--documents.el
  
- (use-package elpy
-   :mode ("\\.py\\'" . python-mode)
-   :config (elpy-enable)
-   (my-init--message-package-loaded "elpy"))
-
  ;; === Display line number
 
  (dolist (mode '(python-mode-hook python-ts-mode-hook))

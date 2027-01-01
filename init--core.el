@@ -788,17 +788,6 @@ This advice changes the encoding of the argument given to w32explore function in
             (file-name-with-fixed-encoding (my-init--encode-filename-or-directory-for-cmd file-name)))
        (apply orig-fun file-name-with-fixed-encoding (cdr args))))
    (advice-add 'w32explore :around #'my-w32explore-fix-encoding))
-
- ;; PREVIOUS VERSION:
- ;; ... which was triggering:
- ;;      Warning: ‘defadvice’ is an obsolete macro (as of 30.1); use ‘advice-add’ or ‘define-advice’
- ;;  (defadvice w32explore (before w32explore-fix-encoding (arg))
- ;;    "Solve the issue with Ctrl-RET in dired, which was not enable to open directory when accents in path.
- ;; This advice changes the encoding of the argument given to w32explore function in w32-browser.el, which calls shell-execute"
- ;;    (let* ((file-name (ad-get-arg 0))
- ;;       (file-name-with-fixed-encoding (my-init--encode-filename-or-directory-for-cmd file-name)))
- ;;      (ad-set-arg 0 file-name-with-fixed-encoding)))
- ;;  (ad-activate 'w32explore)
  ) ; end of init section
 
 

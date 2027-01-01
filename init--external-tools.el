@@ -191,39 +191,6 @@ To be called from dired hydra."
 
 
 ;;; ===
-;;; ===============
-;;; ===== CMD =====
-;;; ===============
-
-(my-init--with-duration-measured-section 
- t
- "cmd"
-
- (when *my-init--windows-p*
-   (defun my/start-cmd ()
-     "Open a cmd window from current dired buffer or encompassing current file.
-To be called from hydra."
-     (interactive)
-
-     (cond ((derived-mode-p 'dired-mode)
-            (let ((proc (start-process "cmd" nil "cmd.exe" "/C" "start" "cmd.exe" "/K" "cd" default-directory)))
-              (set-process-query-on-exit-flag proc nil)
-              (my-init--message2 "Native cmd window opened in %s directory" default-directory)))
-
-           ((not (null (buffer-file-name)))
-            (let ((proc (start-process "cmd" nil "cmd.exe" "/C" "start" "cmd.exe" "/K" "cd" (file-name-directory (buffer-file-name)))))
-              (set-process-query-on-exit-flag proc nil)
-              (my-init--message2 "Native cmd window opened in directory where %S is located " buffer-file-name)))
-
-           (t
-            (let ((proc (start-process "cmd" nil "cmd.exe" "/C" "start" "cmd.exe")))
-              (set-process-query-on-exit-flag proc nil)
-              (my-init--message2 "Native cmd window opened"))))))
- 
- ) ; end of init section
-
-
-;;; ===
 ;;; =============================================
 ;;; ===== WINDOWS APPS, WINDOWS EXECUTABLES =====
 ;;; =============================================

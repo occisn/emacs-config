@@ -150,7 +150,8 @@ Macros :
    M-x read kbd macro to read a macro from text file
 
 F6 M-x my/calc-read-macro then X
-F7 M-x my/calc-select-markdown-code-and-read-calc-macro
+F7 M-x my/calc-select-markdown-code-and-read-calc-macro then X
+   M-x my/calc-select-markdown-code-read-and-execute-calc-macro: same as F7, and executes the macro
 
 reset: M-x calc-reset {end}
 " 

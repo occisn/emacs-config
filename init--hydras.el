@@ -48,7 +48,6 @@ Tests: ERT [t]ests associated with init files (my/launch-tests)
 Other hydras: [A]ppearance, [F]onts, [T]hemes, [H]elp & documentation, [M]ode-dependent (C-c d), [P]roject (C-c p h), [W]indows or Linux (C-c w), [I]=professional, [S]hells
 Undo : C-j to cut undo chain?
 "
-   ;; ("c" #'my/ready-to-calc) ;; to remove
    ("d" #'my/open-downloads-directory-in-dired) ; ?
    ("e" #'my/open-ongoing-directory-in-dired)
    ("f" #'my/dired-open-path-in-clipboard)
@@ -58,7 +57,6 @@ Undo : C-j to cut undo chain?
    ("o" #'my/print-buffer)
    ("O" #'my/print-buffer-as-raw-text)
    ("p" #'package-list-packages) 
-   ;; ("r" #'my/ready-to-move-from-downloads)
    ("t" #'my/launch-tests)
    ("x" #'my/open-dropbox-directory-in-dired)
    ;; --

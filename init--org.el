@@ -858,6 +858,7 @@ Tree: TAB and Shift-TAB to develop or reduce the current or whole tree
       C-c / r : sparse-tree
 Links: C-c C-l to create or edit [ [file:abc][name] ], [ [myimage.png] ]
        C-c C-o to follow
+       image in clipboard, saved as a file and linked here: M-x my/paste-image-from-clipboard-as-link
 Abbrev: C-_, C-q SPACE, M-x unexpand-abbrev
 Table: C-c } to see raw/col # | C-c C-c to update (in TBLFM) |  org-table-export pour exporter une table en CSV | M-S-RIGHT to insert column
 Appearance : [v] olivetti-mode
