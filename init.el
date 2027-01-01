@@ -972,7 +972,12 @@ Shall be used in the 'config' section of each package."
    :ensure t
    :defer nil
    :config
-   (my-init--message-package-loaded "hydra")))
+   (my-init--message-package-loaded "hydra")
+   ;; hydra reserves the digits of the numeric keypad to enter a number: without
+   ;; this, they act as the normal digits, and can launch the numbered commands
+   ;; (to be done before the hydras are defined, since they copy this keymap)
+   (dotimes (i 10)
+     (define-key hydra-base-map (vector (intern (format "kp-%d" i))) nil t))))
 
 
 
