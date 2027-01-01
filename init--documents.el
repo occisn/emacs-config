@@ -291,8 +291,8 @@ ACTION says what is attempted, for error messages."
           ;; Example of cmd line: "c:/Users/.../PDFTKBuilderPortable/App/pdftkbuilder/pdftk.exe" "c:/Users/.../Downloads/test.pdf" burst output "c:/Users/.../Downloads/page_%03d_of_XYZ.pdf"
           )
      (message "Bursting (splitting) PDF file %S with %s" file-name *pdftk-program-name*)
-     (call-process-shell-command cmd nil t)
-     (revert-buffer)))
+     (my-init--run-shell-command-in-dired cmd (format "burst %s" file-name))
+     (message "... finished.")))
 
  (defun my/pdf-extract ()
    "Extracts pages from a PDF file on dired line.
@@ -318,8 +318,8 @@ ACTION says what is attempted, for error messages."
           ;; Example of cmd line: "c:/Users/.../PDFTKBuilderPortable/App/pdftkbuilder/pdftk.exe" A="c:/Users/.../Downloads/test.pdf" cat A2-4 output "c:/Users/.../Downloads/page_2_to_4_of_XYZ.pdf"
           )
      (message "Extracting page(s) %s to %s of PDF file %S with %s" first-page last-page file-name *pdftk-program-name*)
-     (call-process-shell-command cmd nil t)
-     (revert-buffer)))
+     (my-init--run-shell-command-in-dired cmd (format "extract pages from %s" file-name))
+     (message "... finished.")))
 
  (defun my/pdf-join ()
    "Concatenates PDF files
@@ -347,8 +347,8 @@ If necessary : M-x read-only-mode
      (setq cmd (concat cmd " cat output " "\"" output-directory-slash-OK-accents-OK output-file "\""))
      ;;(message "cmd: %s" cmd)
      (message "Joining PDF files with %s" *pdftk-program-name*)
-     (call-process-shell-command cmd nil t)
-     (revert-buffer)))
+     (my-init--run-shell-command-in-dired cmd (format "join PDF files into %s" output-file))
+     (message "... finished.")))
  
  ) ; end of init section
 

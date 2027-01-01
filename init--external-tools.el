@@ -57,9 +57,7 @@ w   to resize cell
           ;; https://info.nrao.edu/computing/guide/file-access-and-archiving/7zip/7z-7za-command-line-guide
           )
      (message "Unzipping %s by %s..." file-name (file-name-nondirectory *unzip-program*))
-     (message "%s" (shell-command-to-string cmd))
-     ;; (call-process-shell-command cmd nil 0)
-     (revert-buffer)
+     (my-init--run-shell-command-in-dired cmd (format "unzip %s" file-name))
      (message "... unzip finished.")))
 
  (defun my/zip-content-of-current-directory ()
@@ -84,9 +82,7 @@ w   to resize cell
           ;; https://info.nrao.edu/computing/guide/file-access-and-archiving/7zip/7z-7za-command-line-guide
           )
      (message "Zipping %S with %s" current-directory-slash-OK-accents-OK (file-name-nondirectory *unzip-program*))
-     ;; (call-process-shell-command cmd nil t)
-     (message "%s" (shell-command-to-string cmd))
-     (revert-buffer)
+     (my-init--run-shell-command-in-dired cmd (format "create %s" archive-name))
      (message "... zip finished.")))
 
  (defun my/list-zip-content ()
@@ -101,9 +97,8 @@ w   to resize cell
           (cmd (concat "\"" *unzip-program* "\""
                        " l " "\"" file-full-name-slash-OK-accents-OK "\"")))
      (message "Listing content of %s by %s..." file-name (file-name-nondirectory *unzip-program*))
-     ;; (shell-command-to-string cmd)
-     (shell-command cmd nil nil)
-     (revert-buffer)
+     (unless (eql 0 (shell-command cmd nil nil))
+       (error "Failed to list the content of %s" file-name))
      (message "... zip content listing finished.")))
 
  (defun my/zip-add-to-archive-present-in-same-directory () 
@@ -147,9 +142,9 @@ Attention: overwrite.
                            "\"" file-to-add-accents-OK "\""
                            " -r")))
              (message "- Adding %s to %s" file-to-add target)
-             (message "%s" (shell-command-to-string cmd))
+             (my-init--run-shell-command-in-dired
+              cmd (format "add %s to %s" (file-name-nondirectory file-to-add) chosen-zip-file))
              (message "... addition OK.")))
-         (revert-buffer)
          (message "All additions finished.")))))
 
  ) ; end of init section

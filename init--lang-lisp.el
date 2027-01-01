@@ -1351,7 +1351,8 @@ stripping \"-tests\" suffix if present)."
  (defun my/delete-files-to-recycle-bin (files)
    "Move FILES to trash, all at once, and return the list of those not deleted.
 On Windows, uses the Recycle Bin via a single PowerShell process.
-On Linux, uses trash-put (from trash-cli package).
+On Linux, uses trash-put (from trash-cli package), or else the trash function
+of Emacs.
 Note: (setq delete-by-moving-to-trash t) does not seem enough on Windows."
    (ignore-errors
      (if *my-init--windows-p*
@@ -1367,8 +1368,11 @@ Note: (setq delete-by-moving-to-trash t) does not seem enough on Windows."
                                (format "Add-Type -AssemblyName Microsoft.VisualBasic; foreach ($f in Get-Content -LiteralPath %s -Encoding UTF8) { try { [Microsoft.VisualBasic.FileIO.FileSystem]::DeleteFile($f, 'OnlyErrorDialogs', 'SendToRecycleBin') } catch { } }"
                                        (my-init--powershell-quote list-file))))
              (delete-file list-file)))
-       (apply #'call-process "trash-put" nil nil nil
-              (mapcar #'expand-file-name files))))
+       (if (executable-find "trash-put")
+           (apply #'call-process "trash-put" nil nil nil
+                  (mapcar #'expand-file-name files))
+         (dolist (file files)
+           (ignore-errors (move-file-to-trash (expand-file-name file)))))))
    (seq-filter #'file-exists-p files))
 
 

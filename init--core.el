@@ -125,6 +125,26 @@ ACTION says what is attempted, for error messages (for instance: \"unzip\")."
        (error "Trying to %s with several files selected." action))
      (car files-list)))
 
+ (defun my-init--run-shell-command-in-dired (cmd action)
+   "Run shell command CMD, refresh current dired buffer, and return the exit code.
+If CMD fails, show its messages in a window and raise an error.
+ACTION says what is attempted, for the error message (for instance: \"unzip\")."
+   (let* ((buffer (get-buffer-create "*my command output*"))
+          (status (progn
+                    (with-current-buffer buffer
+                      (setq buffer-read-only nil)
+                      (erase-buffer))
+                    (call-process-shell-command cmd nil buffer)))
+          (output (with-current-buffer buffer (string-trim (buffer-string)))))
+     (unless (string= "" output)
+       (message "%s" output))
+     (revert-buffer)
+     (unless (eql status 0)
+       (display-buffer buffer)
+       (error "Failed to %s (exit code %s): see the messages in %s"
+              action status (buffer-name buffer)))
+     status))
+
  (defun my-init--clipboard-image-to-file (file)
    "Save the image in clipboard as FILE, and wait until it is done.
 Uses ImageMagick on Windows, and xclip on Linux.

@@ -91,11 +91,11 @@ Creates the file if it doesn't exist."
        ;; Check if directory exists
        (let ((new-dir (file-name-directory new-file)))
          (unless (file-exists-p new-dir)
-           (message "Directory does not exist: %s" new-dir)))
-       ;; Open the file (creates it if doesn't exist)
+           (error "Directory does not exist: %s" new-dir)))
+       ;; Open the file (a new one is created only when saved)
        (find-file new-file)
        (unless (file-exists-p new-file)
-         (message "Created new file: %s" new-file)))))
+         (message "New file, to be saved: %s" new-file)))))
 
  ;;; === jump to main
 
