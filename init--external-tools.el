@@ -70,15 +70,17 @@ w   to resize cell
      (error "Unable to use unzip since no program defined: %s" *unzip-program*))
    (unless (derived-mode-p 'dired-mode)
      (error "Trying to zip when not in dired-mode."))
-   (let* ((current-directory-slash-OK-accents-OK (my-init--replace-linux-slash-with-two-windows-slashes default-directory))
+   (let* (;; `expand-file-name', since the shell does not replace ~ between double quotes
+          (current-directory-slash-OK-accents-OK (my-init--replace-linux-slash-with-two-windows-slashes (expand-file-name default-directory)))
           (archive-name (concat (read-string "Archive name (without zip suffix): " "archive") ".zip"))
           (cmd (concat "\"" *unzip-program* "\""
                        " a -tzip "
                        "\"" current-directory-slash-OK-accents-OK archive-name "\""
                        " "
-                       "\"" current-directory-slash-OK-accents-OK "*.*\""
+                       "\"" current-directory-slash-OK-accents-OK "*\""
                        " -r"))
-          ;; Example of cmd line: "c:\Users\...\7-ZipPortable\App\7-Zip64\7z.exe" a -tzip "c:\Users\...\Downloads\test\archive.zip" "c:\Users\...\Downloads\test\*.*" -r
+          ;; Example of cmd line: "c:\Users\...\7-ZipPortable\App\7-Zip64\7z.exe" a -tzip "c:\Users\...\Downloads\test\archive.zip" "c:\Users\...\Downloads\test\*" -r
+          ;; `*' and not `*.*', which leaves out files without extension (Makefile...)
           ;; https://info.nrao.edu/computing/guide/file-access-and-archiving/7zip/7z-7za-command-line-guide
           )
      (message "Zipping %S with %s" current-directory-slash-OK-accents-OK (file-name-nondirectory *unzip-program*))
@@ -131,7 +133,7 @@ Attention: overwrite.
                (completing-read
                 "Choose archive file: "
                 potential-zip-files))
-              (target (concat default-directory chosen-zip-file))
+              (target (expand-file-name chosen-zip-file)) ; without ~, not replaced by the shell between double quotes
               (target-accents-OK target))
          (message "chosen zip file: %s" chosen-zip-file)
          (message "default directory: %s" default-directory)
