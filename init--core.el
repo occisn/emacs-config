@@ -705,15 +705,42 @@ M-x list-[c]olors-display
    (my-init--message2 "Encoding: slime-net-coding-system was %s and is now %s" tmp slime-net-coding-system))
  ;; Coding system used for network connections.
 
- (let ((tmp (if (boundp 'coding-system-for-read) coding-system-for-read "UNBOUND")))
-   (setq coding-system-for-read (if *my-init--windows-p* 'utf-8-dos nil))
-   (my-init--message2 "Encoding: coding-system-for-read was %s and is now %s" tmp coding-system-for-read))
- ;; crucial for FIND et projectile
- ;; Specify the coding system for read operations.
+ ;; `coding-system-for-read' must stay nil: it would also apply to files, and
+ ;; convert their line endings when saving.  Only the output of programs needs
+ ;; a fixed encoding on Windows, crucial for FIND, GREP and projectile.
+
+ (defun my-init--raw-bytes-to-latin-1 (len)
+   "Convert raw bytes to Latin-1 characters in the LEN characters after point.
+These bytes are not valid UTF-8: for instance, \\351 becomes é.
+Bytes below #xA0 are left as they are, since they are not Latin-1 letters.
+Return LEN, as required by `:post-read-conversion'."
+   (save-excursion
+     (let ((end (+ (point) len))
+           (raw-bytes (string ?\[ (unibyte-char-to-multibyte #xA0) ?-
+                              (unibyte-char-to-multibyte #xFF) ?\])))
+       (while (re-search-forward raw-bytes end t)
+         (let ((char (multibyte-char-to-unibyte (char-before))))
+           (delete-char -1)
+           (insert char)))))
+   len)
+
+ (when *my-init--windows-p*
+   (define-coding-system 'my-init--utf-8-or-latin-1
+     "UTF-8 with Windows line endings; bytes which are not UTF-8 are read as Latin-1."
+     :coding-type 'utf-8
+     :mnemonic ?U
+     :charset-list '(unicode)
+     :eol-type 'dos
+     :post-read-conversion #'my-init--raw-bytes-to-latin-1)
+   ;; Programs started through the Windows command shell: rg, grep, dir...
+   ;; Not for all programs: Magit sends back to git the text it has read, so
+   ;; this text must not be converted.
+   (add-to-list 'process-coding-system-alist
+                '("[cC][mM][dD][pP][rR][oO][xX][yY]" . (my-init--utf-8-or-latin-1 . undecided-dos))))
 
  ;; to solve the problem encountered with doc-view related to accent in file name: 
  (let ((tmp (if (boundp 'default-process-coding-system) default-process-coding-system "UNBOUND")))
-   (setq default-process-coding-system (if *my-init--windows-p* '(utf-8 . latin-1) '(utf-8 . utf-8)))
+   (setq default-process-coding-system (if *my-init--windows-p* '(utf-8-dos . latin-1) '(utf-8 . utf-8)))
    (my-init--message2 "Encoding: default-process-coding-system was %s and is now %s" tmp default-process-coding-system))
  ;; (setq default-process-coding-system '(utf-8 . latin-1)) ; cp1252-dos cp850-dos
  ;; (setq file-name-coding-system 'latin-1)
