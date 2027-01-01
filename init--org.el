@@ -390,148 +390,189 @@ Clipboard can be pasted into Microsoft Word, Microsoft Teams, Thunderbird and Gm
  t
  "org-mode G (copy/paste from clipboard with format conversion)"
 
+ (defconst *my-init--powershell-read-clipboard-html*
+   (concat
+    ;; write in UTF-8, otherwise accents are damaged
+    "[Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false; "
+    "Add-Type -AssemblyName System.Windows.Forms; "
+    "$t = [System.Windows.Forms.Clipboard]::GetText([System.Windows.Forms.TextDataFormat]::Html); "
+    ;; HTML is in UTF-8 in the clipboard, but GetText may read it with the
+    ;; Windows encoding (é becomes Ã©): in that case, and only in that case, repair
+    "$ansi = [System.Text.Encoding]::Default; "
+    "$bytes = $ansi.GetBytes($t); "
+    "if ($ansi.GetString($bytes) -ceq $t) { "
+    "try { $t = (New-Object System.Text.UTF8Encoding $false, $true).GetString($bytes) } catch { } }; "
+    "[Console]::Out.Write($t)")
+   "PowerShell command which writes the HTML content of the clipboard, in UTF-8.")
+
+ (defun my-init--clipboard-html ()
+   "Return the HTML content of the clipboard, or an empty string.
+On Windows uses CF_HTML via PowerShell; on Linux uses xclip.
+Windows adds technical information around the content: only the part
+between the StartFragment and EndFragment markers is returned."
+   (unless (or *my-init--windows-p* *my-init--linux-p*)
+     (user-error "Clipboard HTML paste not supported on this platform"))
+   (when (and *my-init--linux-p* (not (executable-find "xclip")))
+     (user-error "xclip not found — install with: sudo apt install xclip"))
+   (let* ((html
+           (with-temp-buffer
+             (if *my-init--windows-p*
+                 (let ((coding-system-for-read 'utf-8-dos))
+                   (call-process "powershell.exe" nil t nil "-NoProfile" "-Command"
+                                 *my-init--powershell-read-clipboard-html*))
+               (let ((coding-system-for-read 'utf-8))
+                 (call-process "xclip" nil '(t nil) nil
+                               "-selection" "clipboard"
+                               "-t" "text/html" "-o")))
+             (buffer-string)))
+          (start-marker "<!--StartFragment-->")
+          (start (string-search start-marker html))
+          (end (string-search "<!--EndFragment-->" html)))
+     (if (and start end)
+         (substring html (+ start (length start-marker)) end)
+       html)))
+
  (defun my/paste-clipboard-as-raw-html ()
    "Insert raw HTML from clipboard into current buffer, with visible tags.
 On Windows uses CF_HTML via PowerShell; on Linux uses xclip.
-(v2 as of 2026-03-14, available in occisn/emacs-utils GitHub repository)"
+Requires my-init--clipboard-html."
    (interactive)
-   (unless (or *my-init--windows-p* *my-init--linux-p*)
-     (user-error "Clipboard HTML paste not supported on this platform"))
-   (let* ((html-raw
-           (cond
-            (*my-init--windows-p*
-             (with-temp-buffer
-               (call-process
-                "powershell.exe" nil t nil
-                "-NoProfile" "-Command"
-                "Add-Type -AssemblyName System.Windows.Forms; [System.Windows.Forms.Clipboard]::GetText([System.Windows.Forms.TextDataFormat]::Html)")
-               (buffer-string)))
-            (*my-init--linux-p*
-             (unless (executable-find "xclip")
-               (user-error "xclip not found — install with: sudo apt install xclip"))
-             (with-temp-buffer
-               (call-process "xclip" nil t nil
-                             "-selection" "clipboard"
-                             "-t" "text/html" "-o")
-               (buffer-string)))))
-          ;; Extract fragment between <!--StartFragment--> and <!--EndFragment-->
-          (fragment
-           (if (string-match "<!--StartFragment-->\\(.*\\)<!--EndFragment-->" html-raw)
-               (match-string 1 html-raw)
-             html-raw)))
-     (insert fragment)))
+   (let ((html (my-init--clipboard-html)))
+     (if (string-empty-p (string-trim html))
+         (message "No HTML content in clipboard")
+       (insert html))))
 
  (defun my/html-to-org (html)
-   "Convert HTML string to org-mode format.
-(v1 as of 2025-10-29, available in occisn/emacs-utils GitHub repository)"
+   "Convert HTML string to org-mode format."
+   (require 'dom)
+   (require 'mm-url) ; for `mm-url-decode-entities-string'
    (with-temp-buffer
      (insert html)
-     ;; Convert common HTML elements to org-mode
-     (goto-char (point-min))
-     
-     ;; Headers (h1-h6)
-     (dolist (level '(6 5 4 3 2 1))
+     (let* ((case-fold-search t)
+            (convert (lambda (regexp function)
+                       "Replace each match of REGEXP by the result of FUNCTION."
+                       (goto-char (point-min))
+                       (while (re-search-forward regexp nil t)
+                         (replace-match (save-match-data (funcall function)) t t))))
+            (on-one-line (lambda (string)
+                           "Return STRING without paragraphs and line breaks."
+                           (string-trim
+                            (replace-regexp-in-string
+                             "</?\\(?:p\\|br\\|div\\)\\(?:[ \t/][^>]*\\)?>" " " string))))
+            (emphasize (lambda (mark)
+                         "Put MARK around the 1st group of the match, but not around its outer spaces."
+                         (let ((text (match-string 1)))
+                           (if (string-match "\\`\\([ \t]*\\)\\(.*?\\)\\([ \t]*\\)\\'" text)
+                               (let ((before (match-string 1 text))
+                                     (core (match-string 2 text))
+                                     (after (match-string 3 text)))
+                                 (if (string-empty-p core)
+                                     text
+                                   (concat before mark core mark after)))
+                             text))))
+            (characters (make-hash-table :test #'equal))
+            (decode-entity (lambda (entity)
+                             "Return the character(s) of ENTITY, such as &eacute;."
+                             (or (gethash entity characters)
+                                 (puthash entity
+                                          (if (libxml-available-p)
+                                              (with-temp-buffer
+                                                (insert "<p>" entity "</p>")
+                                                (dom-texts (libxml-parse-html-region
+                                                            (point-min) (point-max))
+                                                           ""))
+                                            ;; knows fewer entities
+                                            (mm-url-decode-entities-string entity))
+                                          characters)))))
+
+       ;; Comments, and elements whose content is not text
+       (dolist (limits '(("<!--" . "-->") ("<style\\b" . "</style>")
+                         ("<script\\b" . "</script>") ("<title\\b" . "</title>")))
+         (goto-char (point-min))
+         (while (re-search-forward (car limits) nil t)
+           (let ((start (match-beginning 0)))
+             (when (re-search-forward (cdr limits) nil 'move)
+               (delete-region start (point))))))
+
+       ;; In HTML, an end of line is only a space, except in preformatted text
        (goto-char (point-min))
-       (let ((stars (make-string level ?*)))
-         (while (re-search-forward (format "<h%d[^>]*>\\(.*?\\)</h%d>" level level) nil t)
-           (replace-match (format "%s \\1" stars)))))
-     
-     ;; Bold
-     (goto-char (point-min))
-     (while (re-search-forward "<\\(b\\|strong\\)[^>]*>\\(.*?\\)</\\(b\\|strong\\)>" nil t)
-       (replace-match "*\\2*"))
-     
-     ;; Italic
-     (goto-char (point-min))
-     (while (re-search-forward "<\\(i\\|em\\)[^>]*>\\(.*?\\)</\\(i\\|em\\)>" nil t)
-       (replace-match "/\\2/"))
-     
-     ;; Code
-     (goto-char (point-min))
-     (while (re-search-forward "<code[^>]*>\\(.*?\\)</code>" nil t)
-       (replace-match "~\\1~"))
-     
-     ;; Links
-     (goto-char (point-min))
-     (while (re-search-forward "<a[^>]*href=\"\\([^\"]+\\)\"[^>]*>\\(.*?\\)</a>" nil t)
-       (replace-match "[[\\1][\\2]]"))
-     
-     ;; Unordered lists
-     (goto-char (point-min))
-     (while (re-search-forward "<li[^>]*>\\(.*?\\)</li>" nil t)
-       (replace-match "- \\1"))
-     
-     ;; Paragraphs (add newlines)
-     (goto-char (point-min))
-     (while (re-search-forward "<p[^>]*>\\(.*?\\)</p>" nil t)
-       (replace-match "\\1\n"))
-     
-     ;; Line breaks
-     (goto-char (point-min))
-     (while (re-search-forward "<br[^>]*>" nil t)
-       (replace-match "\n"))
-     
-     ;; Remove remaining HTML tags
-     (goto-char (point-min))
-     (while (re-search-forward "<[^>]+>" nil t)
-       (replace-match ""))
-     
-     ;; Decode HTML entities
-     (goto-char (point-min))
-     (while (re-search-forward "&nbsp;" nil t)
-       (replace-match " "))
-     (goto-char (point-min))
-     (while (re-search-forward "&amp;" nil t)
-       (replace-match "&"))
-     (goto-char (point-min))
-     (while (re-search-forward "&lt;" nil t)
-       (replace-match "<"))
-     (goto-char (point-min))
-     (while (re-search-forward "&gt;" nil t)
-       (replace-match ">"))
-     (goto-char (point-min))
-     (while (re-search-forward "&quot;" nil t)
-       (replace-match "\""))
-     
-     ;; Clean up extra whitespace
-     (goto-char (point-min))
-     (while (re-search-forward "\n\n\n+" nil t)
-       (replace-match "\n\n"))
-     
-     (string-trim (buffer-string))))
+       (while (re-search-forward "<pre\\b[^>]*>" nil t)
+         (let ((end (save-excursion (if (re-search-forward "</pre>" nil t)
+                                        (copy-marker (match-beginning 0))
+                                      (point-max-marker)))))
+           (while (re-search-forward "[\n ]" end t)
+             (replace-match (if (string= (match-string 0) "\n") "<br>" "\u00a0") t t))))
+       (funcall convert "[ \t]*\n[ \t\n]*" (lambda () " "))
+
+       ;; Tables: each cell on one line
+       (funcall convert "<t[dh]\\(?:[ \t][^>]*\\)?>\\(.*?\\)</t[dh]>[ 	]*"
+                (lambda () (concat (funcall on-one-line (match-string 1)) " | ")))
+       (funcall convert "<tr\\(?:[ \t][^>]*\\)?>[ \t]*" (lambda () "<br>| "))
+       (funcall convert "</table>" (lambda () "<br><br>"))
+
+       ;; Headers (h1-h6)
+       (funcall convert "<h\\([1-6]\\)\\(?:[ \t][^>]*\\)?>\\(.*?\\)</h\\1>"
+                (lambda ()
+                  (let ((level (string-to-number (match-string 1))))
+                    (format "<br><br>%s %s<br>"
+                            (make-string level ?*)
+                            (funcall on-one-line (match-string 2))))))
+
+       ;; Bold, italic, code
+       (funcall convert "<\\(?:b\\|strong\\)\\(?:[ \t][^>]*\\)?>\\(.*?\\)</\\(?:b\\|strong\\)>"
+                (lambda () (funcall emphasize "*")))
+       (funcall convert "<\\(?:i\\|em\\)\\(?:[ \t][^>]*\\)?>\\(.*?\\)</\\(?:i\\|em\\)>"
+                (lambda () (funcall emphasize "/")))
+       (funcall convert "<code\\(?:[ \t][^>]*\\)?>\\(.*?\\)</code>"
+                (lambda () (funcall emphasize "~")))
+
+       ;; Links
+       (funcall convert "<a[ \t][^>]*?href=\\([\"']\\)\\(.*?\\)\\1[^>]*>\\(.*?\\)</a>"
+                (lambda ()
+                  (let ((address (match-string 2))
+                        (text (funcall on-one-line (match-string 3))))
+                    (if (string-empty-p (replace-regexp-in-string "<[^>]+>" "" text))
+                        (format "[[%s]]" address)
+                      (format "[[%s][%s]]" address text)))))
+
+       ;; Lists
+       (funcall convert "<li\\(?:[ \t][^>]*\\)?>[ \t]*\\(?:<p\\(?:[ \t][^>]*\\)?>\\)?[ \t]*"
+                (lambda () "<br>- "))
+       (funcall convert "\\(?:</p>\\)?[ \t]*</li>" (lambda () ""))
+       (funcall convert "</[uo]l>" (lambda () "<br>"))
+
+       ;; Paragraphs, other blocks, line breaks
+       (funcall convert "[ \t]*</p>[ \t]*" (lambda () "\n\n"))
+       (funcall convert "[ \t]*\\(?:<br[ \t]*/?>\\|<br[ \t][^>]*>\\|</div>\\|</pre>\\)" (lambda () "\n"))
+
+       ;; Remove remaining HTML tags
+       (funcall convert "<[/!?a-z][^>]*>" (lambda () ""))
+
+       ;; Remove spaces at the beginning of lines (those of preformatted text
+       ;; are non-breaking spaces at this stage)
+       (funcall convert "^[ \t]+" (lambda () ""))
+
+       ;; Decode HTML entities, such as &amp; &eacute; &#8217;
+       (funcall convert "&\\(?:#[0-9]+\\|#x[0-9a-f]+\\|[a-z][a-z0-9]*\\);"
+                (lambda () (funcall decode-entity (match-string 0))))
+       (funcall convert "\u00a0" (lambda () " "))
+
+       ;; Clean up extra whitespace
+       (funcall convert "[ \t]+$" (lambda () ""))
+       (funcall convert "\n\n\n+" (lambda () "\n\n"))
+
+       (string-trim (buffer-string)))))
 
  (defun my/org-paste-from-Teams-Word-as-org ()
    "Paste from clipboard and convert to org-mode format.
 Content of the clipboard may come from Microsoft Teams, Word, or any HTML source.
 On Windows uses CF_HTML via PowerShell; on Linux uses xclip.
-Requires my/html-to-org.
-(v2 as of 2026-03-14, available in occisn/emacs-utils GitHub repository)"
+Requires my-init--clipboard-html and my/html-to-org."
    (interactive)
-   (unless (or *my-init--windows-p* *my-init--linux-p*)
-     (user-error "Clipboard HTML paste not supported on this platform"))
-   (let* ((html-content
-           (cond
-            (*my-init--windows-p*
-             (let ((powershell-cmd "Add-Type -AssemblyName System.Windows.Forms; [System.Windows.Forms.Clipboard]::GetText([System.Windows.Forms.TextDataFormat]::Html)"))
-               (shell-command-to-string
-                (format "powershell.exe -Command \"%s\"" powershell-cmd))))
-            (*my-init--linux-p*
-             (unless (executable-find "xclip")
-               (user-error "xclip not found — install with: sudo apt install xclip"))
-             (shell-command-to-string
-              "xclip -selection clipboard -t text/html -o 2>/dev/null")))))
-     (if (string-empty-p (string-trim html-content))
+   (let ((html (my-init--clipboard-html)))
+     (if (string-empty-p (string-trim html))
          (message "No HTML content in clipboard")
-       ;; Extract the actual HTML fragment (Windows clipboard includes metadata)
-       (let* ((fragment-start (string-match "<!--StartFragment-->" html-content))
-              (fragment-end (string-match "<!--EndFragment-->" html-content))
-              (html (if (and fragment-start fragment-end)
-                        (substring html-content
-                                   (+ fragment-start (length "<!--StartFragment-->"))
-                                   fragment-end)
-                      html-content))
-              (org-content (my/html-to-org html)))
-         (insert org-content)))))
+       (insert (my/html-to-org html)))))
 
  (cl-defun my/org-region-to-markdown-clipboard ()
    "Convert Org-mode region to Markdown and copy to clipboard.
