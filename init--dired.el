@@ -1027,6 +1027,8 @@ Grep:
 Filetags --> see project hydra
 
 Copy last modification date to clipboard: M-x my/copy-file-last-modification-date-to-clipboard
+Add date at the beginning of file names: e-mails (.eml): M-x eml-add-date-at-beginning-of-eml-file
+                                         photos (date taken): M-x my/dired-image-prepend-exif-date-taken
 [a]: clean build artifacts
 Zip: [u]nzip, [z]ip content of current directory;
      [l]ist zip content, my/zip-add-to-archive-present-in-same-directory
