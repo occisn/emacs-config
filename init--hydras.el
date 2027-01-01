@@ -39,7 +39,7 @@ Text: [k]: show kill ring (xah-show-kill-ring) | To search and insert Unicode: C
       search in file: C-s or M-x occur [ C-u C-s for native search ] ||| M-x replace-regexp (example: ^abc.*$)
       get rid of strange highlighting: Alt-'mouse left clic' | problem read-only : M-x read-only-mode
       insert the text of a screenshot which is in the clipboard (OCR): M-x my/insert-ocr-clipboard
-Repeat: M-x M-p RET: last M-x command (M-p again to go further back) | C-x z: last command, even launched by a key (then z, z...)
+Repeat: M-x M-p RET: last M-x command (M-p again to go further back; kept across sessions) | C-x z: last command, even launched by a key (then z, z...)
         C-x M-:: last command which asked something, with its answers     History of commands: C-h l
 Macros : F3 and F4 | M-x kmacro-name-last-macro gives a name to the last defined macro | M-x insert-kbd-macro inserts its definition at point
          repeat macro until error (M-0 C-x e) = my/repeat-macro-until-error | register store C-x C-k x r (kmacro-to-register) | call C-x r j r

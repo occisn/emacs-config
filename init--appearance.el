@@ -415,6 +415,11 @@ window of the other frame."
  ;; Save cursor position in files:
  (save-place-mode 1)
 
+ ;; Keep minibuffer history (M-x M-p...) across sessions, in file "history"
+ ;; of `user-emacs-directory'.  This file is plain text: do not add `kill-ring'
+ ;; to `savehist-additional-variables', since it may contain passwords.
+ (savehist-mode 1)
+
  ;; Update buffers when files change on disk:
  (global-auto-revert-mode 1)
  ) ; end of init section
