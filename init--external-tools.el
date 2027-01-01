@@ -49,10 +49,10 @@ w   to resize cell
                (concat file-directory (read-string "create directory: " file-name-without-extension))
              file-directory))
           (output-directory-slash-OK-accents-OK (my-init--replace-linux-slash-with-two-windows-slashes output-directory))
-          (cmd (concat "\"" *unzip-program* "\""
-                       " x " "\"" file-full-name-slash-OK-accents-OK "\""
+          (cmd (concat (my-init--quote-for-shell *unzip-program*)
+                       " x " (my-init--quote-for-shell file-full-name-slash-OK-accents-OK)
                        " -aou -y"
-                       " -o" "\"" output-directory-slash-OK-accents-OK "\""))
+                       " -o" (my-init--quote-for-shell output-directory-slash-OK-accents-OK)))
           ;; Example of cmd line: 7z e "C:\Users\...\Downloads\emacs-26.2.tar" -y -o"C:\Users\...\Downloads\emacs-26.2"
           ;; https://info.nrao.edu/computing/guide/file-access-and-archiving/7zip/7z-7za-command-line-guide
           )
@@ -71,11 +71,11 @@ w   to resize cell
    (let* (;; `expand-file-name', since the shell does not replace ~ between double quotes
           (current-directory-slash-OK-accents-OK (my-init--replace-linux-slash-with-two-windows-slashes (expand-file-name default-directory)))
           (archive-name (concat (read-string "Archive name (without zip suffix): " "archive") ".zip"))
-          (cmd (concat "\"" *unzip-program* "\""
+          (cmd (concat (my-init--quote-for-shell *unzip-program*)
                        " a -tzip "
-                       "\"" current-directory-slash-OK-accents-OK archive-name "\""
+                       (my-init--quote-for-shell (concat current-directory-slash-OK-accents-OK archive-name))
                        " "
-                       "\"" current-directory-slash-OK-accents-OK "*\""
+                       (my-init--quote-for-shell (concat current-directory-slash-OK-accents-OK "*"))
                        " -r"))
           ;; Example of cmd line: "c:\Users\...\7-ZipPortable\App\7-Zip64\7z.exe" a -tzip "c:\Users\...\Downloads\test\archive.zip" "c:\Users\...\Downloads\test\*" -r
           ;; `*' and not `*.*', which leaves out files without extension (Makefile...)
@@ -94,8 +94,8 @@ w   to resize cell
    (let* ((file-full-name (my-init--single-marked-file "list content of zip file"))
           (file-full-name-slash-OK-accents-OK (my-init--replace-linux-slash-with-two-windows-slashes file-full-name))
           (file-name (file-name-nondirectory file-full-name))
-          (cmd (concat "\"" *unzip-program* "\""
-                       " l " "\"" file-full-name-slash-OK-accents-OK "\"")))
+          (cmd (concat (my-init--quote-for-shell *unzip-program*)
+                       " l " (my-init--quote-for-shell file-full-name-slash-OK-accents-OK))))
      (message "Listing content of %s by %s..." file-name (file-name-nondirectory *unzip-program*))
      (unless (eql 0 (shell-command cmd nil nil))
        (error "Failed to list the content of %s" file-name))
@@ -135,11 +135,11 @@ Attention: overwrite.
          (dolist (file-to-add files-to-add)
            (let* ((file-to-add-accents-OK file-to-add)
                   (cmd
-                   (concat "\"" *unzip-program* "\""
+                   (concat (my-init--quote-for-shell *unzip-program*)
                            " a -aot "
-                           "\"" target-accents-OK "\""
+                           (my-init--quote-for-shell target-accents-OK)
                            " "
-                           "\"" file-to-add-accents-OK "\""
+                           (my-init--quote-for-shell file-to-add-accents-OK)
                            " -r")))
              (message "- Adding %s to %s" file-to-add target)
              (my-init--run-shell-command-in-dired
@@ -655,7 +655,11 @@ With CHOOSE-PRINTER non-nil, choose the printer.  See `my/print-buffer'."
 Tesseract's own messages are only shown if it fails."
    (let* ((output-base (make-temp-file (concat *temp-directory* "ocr-output-")))
           (output-file (concat output-base ".txt")) ; Tesseract adds the extension
-          (cmd (format "\"%s\" --tessdata-dir \"%s\" \"%s\" \"%s\" -l fra" *tesseract-exe* *tesseract-tessdata-dir* image-file output-base)))
+          (cmd (format "%s --tessdata-dir %s %s %s -l fra"
+                       (my-init--quote-for-shell *tesseract-exe*)
+                       (my-init--quote-for-shell *tesseract-tessdata-dir*)
+                       (my-init--quote-for-shell image-file)
+                       (my-init--quote-for-shell output-base))))
      (unwind-protect
          (let ((messages (shell-command-to-string cmd)))
            (unless (file-exists-p output-file)
@@ -755,7 +759,14 @@ Uses Imagemagick and Tesseract.
           ;; (file-name-slash-OK-accents-OK (my-init--replace-linux-slash-with-two-windows-slashes file-name))
           ;; (file-name-without-extension (file-name-base file-full-name))
 
-          (cmd1 (concat "\"" *imagemagick-convert-program* "\" " "-density 300x300 " "\"" file-full-name-slash-OK-accents-OK "\"" " " *temp-directory* "zabcd-%03d.jpg"))
+          ;; own directory for the page images, deleted at the end
+          (image-directory (file-name-as-directory
+                            (make-temp-file (concat *temp-directory* "ocr-pages-") t)))
+          (cmd1 (concat (my-init--quote-for-shell *imagemagick-convert-program*)
+                        " -density 300x300 "
+                        (my-init--quote-for-shell file-full-name-slash-OK-accents-OK)
+                        " "
+                        (my-init--quote-for-shell (concat image-directory "page-%03d.jpg"))))
           )
 
      ;; Unlike `my/insert-ocr-clipboard', this function really does read scans,
@@ -767,43 +778,40 @@ Uses Imagemagick and Tesseract.
      ;; but only against real scans of your own: it has not been measured on
      ;; this code path, and on clean input it is a regression.
 
-     ;; Stale pages from a previous run would otherwise be globbed in below and
-     ;; silently appended to this document: the JPEGs are named by page number
-     ;; only, so a shorter PDF inherits the tail of the longer one before it.
-     (dolist (stale (file-expand-wildcards (concat *temp-directory* "zabcd-*.jpg")))
-       (delete-file stale))
+     (unwind-protect
+         (progn
+           ;; step 1: convert pdf to jpg with ImageMagick
+           (message "Scanned pdf to txt STEP 1: convert pdf to jpg with ImageMagick")
+           ;; Synchronous (DESTINATION nil, not 0). With 0 the conversion is detached
+           ;; and the wildcard expansion below runs against a directory ImageMagick is
+           ;; still filling, yielding a truncated document — or an empty one — with no
+           ;; error raised.
+           (call-process-shell-command cmd1 nil nil)
 
-     ;; step 1: convert pdf to jpg with ImageMagick
-     (message "Scanned pdf to txt STEP 1: convert pdf to jpg with ImageMagick")
-     ;; Synchronous (DESTINATION nil, not 0). With 0 the conversion is detached
-     ;; and the wildcard expansion below runs against a directory ImageMagick is
-     ;; still filling, yielding a truncated document — or an empty one — with no
-     ;; error raised.
-     (call-process-shell-command cmd1 nil nil)
+           ;; step 2: convert jpg to txt with Tesseract
+           (message "Scanned pdf to txt STEP 2: convert jpg to txt with Tesseract")
 
-     ;; step 2: convert jpg to txt with Tesseract
-     (message "Scanned pdf to txt STEP 2: convert jpg to txt with Tesseract")
-     
-     (let* ((txt-buffer (generate-new-buffer (format "*Text content of scanned pdf file %s (my/scanned-pdf-to-txt x)*" file-name)))
-            (image-files (file-expand-wildcards (concat *temp-directory* "zabcd-*.jpg")))
-            (page-count 0))
+           (let* ((txt-buffer (generate-new-buffer (format "*Text content of scanned pdf file %s (my/scanned-pdf-to-txt x)*" file-name)))
+                  (image-files (directory-files image-directory t "\\.jpg\\'"))
+                  (page-count 0))
 
-       ;; No pages means ImageMagick failed (a missing Ghostscript delegate for
-       ;; PDF is the usual cause). Say so, rather than opening an empty buffer
-       ;; that looks like a PDF with no readable text.
-       (unless image-files
-         (error "my/scanned-pdf-to-txt: ImageMagick produced no page image from %s" file-name))
+             ;; No pages means ImageMagick failed (a missing Ghostscript delegate for
+             ;; PDF is the usual cause). Say so, rather than opening an empty buffer
+             ;; that looks like a PDF with no readable text.
+             (unless image-files
+               (error "my/scanned-pdf-to-txt: ImageMagick produced no page image from %s" file-name))
 
-       (switch-to-buffer txt-buffer)
-       
-       (dolist (image-file1 image-files)
-         
-         (setq page-count (+ page-count 1))
-         (insert (format "------ PAGE %s -------\n\n" page-count))
-         (my-init--insert-tesseract-text image-file1)
-         (goto-char (point-max))) ; end of dolist
-       
-       (goto-char (point-min))))) ; end of defun
+             (switch-to-buffer txt-buffer)
+
+             (dolist (image-file1 image-files)
+
+               (setq page-count (+ page-count 1))
+               (insert (format "------ PAGE %s -------\n\n" page-count))
+               (my-init--insert-tesseract-text image-file1)
+               (goto-char (point-max))) ; end of dolist
+
+             (goto-char (point-min))))
+       (delete-directory image-directory t)))) ; end of defun
 
  ) ; end of init section
 

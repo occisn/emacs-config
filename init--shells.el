@@ -38,6 +38,15 @@ the file and the directory of the current buffer."
      (insert cmd)
      (eshell-send-input)))
 
+ (declare-function eshell-quote-argument "esh-arg") ; to avoid compilation warning
+ (defun my-init--quote-for-eshell (name)
+   "Return NAME quoted for eshell.
+This is done in the eshell buffer, which alone knows all special characters
+such as $."
+   (my--eshell-open-if-necessary)
+   (with-current-buffer "*eshell*"
+     (eshell-quote-argument name)))
+
  (defun my--eshell-cd-to-directory-of-current-buffer-if-not-the-case ()
    "Send cd command to eshell REPL so that to change eshell current directory to the directory of the current buffer, only if already not the case"
    (interactive)
@@ -46,7 +55,7 @@ the file and the directory of the current buffer."
         default-directory
         (with-current-buffer "*eshell*" default-directory))
        (message "eshell current directory is already the right one")
-     (my--eshell-send-cmd (concat "cd " default-directory))))
+     (my--eshell-send-cmd (concat "cd " (my-init--quote-for-eshell default-directory)))))
 
  ;; === helpers to open shells
 
@@ -184,7 +193,7 @@ Return the buffer, which is shown in a window."
      (interactive)
      (if (my-init--buffer-with-directory-p)
          (progn
-           (my-init--start-external "powershell" "cmd.exe" "/C" "start" "powershell.exe" "-NoExit" "-Command" (format "Set-Location '%s'" default-directory))
+           (my-init--start-external "powershell" "cmd.exe" "/C" "start" "powershell.exe" "-NoExit" "-Command" (format "Set-Location -LiteralPath %s" (my-init--powershell-quote (expand-file-name default-directory))))
            (message "Native Powershell window opened in %s" default-directory))
        (my-init--start-external "powershell" "cmd.exe" "/C" "start" "powershell.exe" "-NoExit")
        (message "No directory identified. Native Powershell window opened.")))
@@ -259,7 +268,7 @@ and starting in the current buffer's directory (if any)."
            ;; Give it time to initialize
            (sit-for 0.2)
            ;; Send cd command
-           (comint-send-string proc (format "cd '%s'\n" default-dir)))
+           (comint-send-string proc (format "cd %s\n" (my-init--quote-for-bash default-dir))))
          (pop-to-buffer (current-buffer))
          (message "MSYS2 shell started in %s (UTF-8 mode)" default-dir))))) ) ; end of when *my-init--windows-p* for msys2
 

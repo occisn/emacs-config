@@ -283,11 +283,12 @@ ACTION says what is attempted, for error messages."
           ;; (file-name-without-extension (file-name-base file-full-name))
           (output-directory file-directory)
           (output-directory-slash-OK-accents-OK (my-init--replace-linux-slash-with-two-windows-slashes output-directory))
-          (cmd (concat "\"" *pdftk-program* "\""
+          (cmd (concat (my-init--quote-for-shell *pdftk-program*)
                        " "
-                       "\"" file-full-name-slash-OK-accents-OK "\""
+                       (my-init--quote-for-shell file-full-name-slash-OK-accents-OK)
                        " burst output "
-                       "\"" output-directory-slash-OK-accents-OK "page_%03d_of_" file-name-slash-OK-accents-OK "\""))
+                       (my-init--quote-for-shell
+                        (concat output-directory-slash-OK-accents-OK "page_%03d_of_" file-name-slash-OK-accents-OK))))
           ;; Example of cmd line: "c:/Users/.../PDFTKBuilderPortable/App/pdftkbuilder/pdftk.exe" "c:/Users/.../Downloads/test.pdf" burst output "c:/Users/.../Downloads/page_%03d_of_XYZ.pdf"
           )
      (message "Bursting (splitting) PDF file %S with %s" file-name *pdftk-program-name*)
@@ -310,11 +311,12 @@ ACTION says what is attempted, for error messages."
           ;; (file-name-without-extension (file-name-base file-full-name))
           (output-directory file-directory)
           (output-directory-slash-OK-accents-OK (my-init--replace-linux-slash-with-two-windows-slashes output-directory))
-          (cmd (concat "\"" *pdftk-program* "\""
+          (cmd (concat (my-init--quote-for-shell *pdftk-program*)
                        " "
-                       "A=\"" file-full-name-slash-OK-accents-OK "\""
+                       "A=" (my-init--quote-for-shell file-full-name-slash-OK-accents-OK)
                        " cat A" first-page "-" last-page " output "
-                       "\"" output-directory-slash-OK-accents-OK "page_" first-page "_to_" last-page "_of_" file-name-slash-OK-accents-OK "\""))
+                       (my-init--quote-for-shell
+                        (concat output-directory-slash-OK-accents-OK "page_" first-page "_to_" last-page "_of_" file-name-slash-OK-accents-OK))))
           ;; Example of cmd line: "c:/Users/.../PDFTKBuilderPortable/App/pdftkbuilder/pdftk.exe" A="c:/Users/.../Downloads/test.pdf" cat A2-4 output "c:/Users/.../Downloads/page_2_to_4_of_XYZ.pdf"
           )
      (message "Extracting page(s) %s to %s of PDF file %S with %s" first-page last-page file-name *pdftk-program-name*)
@@ -337,14 +339,14 @@ If necessary : M-x read-only-mode
           (files-directory (file-name-directory first-file-full-name))
           (output-directory files-directory)
           (output-directory-slash-OK-accents-OK (my-init--replace-linux-slash-with-two-windows-slashes output-directory))
-          (cmd (concat "\"" *pdftk-program* "\""))
+          (cmd (concat (my-init--quote-for-shell *pdftk-program*)))
           ;; Example of cmd line: "c:/Users/.../PDFTKBuilderPortable/App/pdftkbuilder/pdftk.exe" "c:/Users/.../Downloads/1.pdf" "c:/Users/.../Downloads/2.pdf" cat output "c:/Users/.../Downloads/output.pdf"
           )
      (dolist (file-full-name files-list)
        (my-init--check-pdf-file file-full-name "join PDF files")
        (let ((file-full-name-slash-OK-accents-OK (my-init--replace-linux-slash-with-two-windows-slashes file-full-name)))
-         (setq cmd (concat cmd " " "\"" file-full-name-slash-OK-accents-OK "\""))))
-     (setq cmd (concat cmd " cat output " "\"" output-directory-slash-OK-accents-OK output-file "\""))
+         (setq cmd (concat cmd " " (my-init--quote-for-shell file-full-name-slash-OK-accents-OK)))))
+     (setq cmd (concat cmd " cat output " (my-init--quote-for-shell (concat output-directory-slash-OK-accents-OK output-file))))
      ;;(message "cmd: %s" cmd)
      (message "Joining PDF files with %s" *pdftk-program-name*)
      (my-init--run-shell-command-in-dired cmd (format "join PDF files into %s" output-file))
@@ -446,6 +448,9 @@ codepage issues with accented filenames."
                            (buffer-substring (point) (+ (point) name-len))
                            'utf-8))
                     (out (expand-file-name name directory)))
+               ;; a name such as ../../x would be written elsewhere
+               (unless (string-prefix-p (file-name-as-directory (expand-file-name directory)) out)
+                 (error "Unsafe file name %S in %s" name filename))
                (goto-char (+ e 46 name-len extra-len comment-len))
                (if (string-suffix-p "/" name)
                    (make-directory out t)

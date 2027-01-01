@@ -153,7 +153,10 @@ If filename begins with a digit, prefix with X_."
        (let* ((file-name (file-name-nondirectory source-file))
               (exe-file (concat (file-name-sans-extension file-name) (if *my-init--windows-p* ".exe" "")))
               (run-cmd (if *my-init--windows-p* exe-file (concat "./" exe-file)))
-              (compile-command (format "%s %s -o %s %s && %s" compiler flags exe-file file-name run-cmd)))
+              (compile-command (format "%s %s -o %s %s && %s" compiler flags
+                                       (my-init--quote-for-shell exe-file)
+                                       (my-init--quote-for-shell file-name)
+                                       (my-init--quote-for-shell run-cmd))))
          (save-buffer)
          (compile compile-command)))))
 
@@ -179,7 +182,15 @@ If filename begins with a digit, prefix with X_."
    (my--eshell-cd-to-directory-of-current-buffer-if-not-the-case)
    (let* ((file-name (file-name-nondirectory buffer-file-name))
           (exe-file (concat (file-name-sans-extension file-name) (if *my-init--windows-p* ".exe" ""))))
-     (my--eshell-send-cmd (format "%s %s %s -o %s && time ./%s" compiler file-name flags exe-file exe-file))))
+     (my--eshell-send-cmd (format "%s %s %s -o %s && time %s" compiler
+                                (my-init--quote-for-eshell file-name) flags
+                                (my-init--quote-for-eshell exe-file)
+                                ;; quoted again between single quotes, since
+                                ;; `time' reads it a second time
+                                (format "'%s'"
+                                        (string-replace
+                                         "'" "''"
+                                         (my-init--quote-for-eshell (concat "./" exe-file))))))))
 
  (defun my/compile-and-execute-current-c-buffer-in-eshell ()
    "Save and compile current C file in eshell"

@@ -125,6 +125,13 @@ ACTION says what is attempted, for error messages (for instance: \"unzip\")."
        (error "Trying to %s with several files selected." action))
      (car files-list)))
 
+ (defun my-init--quote-for-shell (name)
+   "Return NAME quoted for a shell command.
+On Linux, double quotes are not enough: $ or ` would still be interpreted."
+   (if *my-init--windows-p*
+       (concat "\"" name "\"")
+     (shell-quote-argument name)))
+
  (defun my-init--run-shell-command-in-dired (cmd action)
    "Run shell command CMD, refresh current dired buffer, and return the exit code.
 If CMD fails, show its messages in a window and raise an error.

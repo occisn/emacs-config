@@ -332,7 +332,7 @@ absolute names, and `C-u 2 w' still gives the next 2 names."
    (let* ((current-path-and-name (car (dired-get-marked-files)))
           (current-path (file-name-directory current-path-and-name))
           (current-name (file-name-nondirectory current-path-and-name))
-          (suggested-new-name (concat (file-name-sans-extension current-name) " (2)." (file-name-extension current-name)))
+          (suggested-new-name (concat (file-name-sans-extension current-name) " (2)" (file-name-extension current-name t)))
           (new-name (read-string "Copy into: " suggested-new-name))
           (new-path-and-name (concat current-path new-name)))
      (message "Copying %s into %s within %s." current-name new-name current-path) 
