@@ -59,22 +59,27 @@ Instead, a message tells when that prompt would have been shown."
  (unless (my-init--directory-exists-p *dired+-directory*)
    (my-init--warning (format "!! directory is nil or does not exist: *dired+-directory* = %s" *dired+-directory*)))
 
- (add-to-list 'load-path *dired+-directory*)
+ (when (my-init--directory-exists-p *dired+-directory*)
+   (add-to-list 'load-path *dired+-directory*))
 
+ ;; The feature `my-init--dired-ready' is provided at the first opening of dired,
+ ;; after dired+ if it is available.  The packages below wait for it, so that
+ ;; their keys replace those of dired+, and so that they work without dired+.
  (defvar *my-init--dired+-not-loaded-yet* t)
  (add-hook
   'dired-mode-hook
   (lambda ()
     (when *my-init--dired+-not-loaded-yet*
-      (require 'dired+)
-      (my-init--message-package-loaded "dired+")
-      (diredp-toggle-find-file-reuse-dir 1)
-      (setq *my-init--dired+-not-loaded-yet* nil))))
+      (setq *my-init--dired+-not-loaded-yet* nil)
+      (when (require 'dired+ nil t)
+        (my-init--message-package-loaded "dired+")
+        (diredp-toggle-find-file-reuse-dir 1))
+      (provide 'my-init--dired-ready))))
 
  ;; === (3) Dired narrow
 
  (use-package dired-narrow
-   :after (dired+)
+   :after (my-init--dired-ready)
    :config (my-init--message-package-loaded "dired-narrow")
    :bind (:map dired-mode-map ("/" . dired-narrow)))
  ;; "g" to revert back
@@ -131,7 +136,7 @@ results are left as they are."
 
  (use-package dired-ranger
    ;; :defer t
-   :after (dired+)                      ; to overshadow direp+ 's C-w
+   :after (my-init--dired-ready)        ; to overshadow direp+ 's C-w
    :config
    (my-init--message-package-loaded "dired-ranger")
    (setq dired-ranger-copy-ring-size 1)
@@ -163,7 +168,7 @@ results are left as they are."
  (when *my-init--windows-p*
    (use-package w32-browser
      ;; requires nothing
-     :after (dired+)
+     :after (my-init--dired-ready)
      :config
      (my-init--message-package-loaded "w32-browser")))
 

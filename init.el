@@ -1105,15 +1105,21 @@ Shall be used in the 'config' section of each package."
    (makunbound 'init--file-name-handler-alist-original))
 
  ;; GCMH: smart GC — high threshold during activity, GC when idle
- (load (expand-file-name "packages-manual/gcmh/gcmh"
-                         (file-name-directory (or load-file-name buffer-file-name)))
-       nil nil nil t)
- (setq gcmh-idle-delay 'auto
-       gcmh-auto-idle-delay-factor 10
-       gcmh-high-cons-threshold (* 100 1024 1024)) ; 100 MB
- (gcmh-mode 1)
+ ;; (packages-manual/ is not on GitHub: gcmh is missing in a fresh clone)
+ (let ((gcmh-file (expand-file-name "packages-manual/gcmh/gcmh.el"
+                                    (file-name-directory (or load-file-name buffer-file-name)))))
+   (if (my-init--file-exists-p gcmh-file)
+       (progn
+         (load (file-name-sans-extension gcmh-file) nil nil nil t)
+         (setq gcmh-idle-delay 'auto
+               gcmh-auto-idle-delay-factor 10
+               gcmh-high-cons-threshold (* 100 1024 1024)) ; 100 MB
+         (gcmh-mode 1)
+         (my-init--message2 "GCMH mode enabled (high threshold: %s)." gcmh-high-cons-threshold))
+     ;; undo the very high threshold of early-init.el, which gcmh would have replaced
+     (setq gc-cons-threshold (* 16 1024 1024)) ; 16 MB
+     (my-init--warning "!! gcmh not found, Emacs works without it: %s" gcmh-file)))
  (setq read-process-output-max (* 1024 1024)) ; 1mb
- (my-init--message2 "GCMH mode enabled (high threshold: %s)." gcmh-high-cons-threshold)
  
  ) ; end of init section
 
