@@ -16,15 +16,7 @@
 
  ;; reference: https://orgmode.org/worg/org-contrib/babel/languages/ob-doc-maxima.html
 
- ;; Babel:
- (defun my--org-babel-load-maxima (&rest _args)
-   (message "Preparing org-mode babel for maxima...")
-   (add-to-list 'org-babel-load-languages '(maxima . t))
-   (org-babel-do-load-languages 'org-babel-load-languages org-babel-load-languages)
-   (advice-remove 'org-babel-execute-src-block #'my--org-babel-load-maxima))
-
- (advice-add 'org-babel-execute-src-block
-             :before #'my--org-babel-load-maxima)
+ ;; Babel: see `*my-init--org-babel-languages*' in init--org.el
 
  ) ; end of init section
 

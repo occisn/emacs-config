@@ -539,17 +539,6 @@ M-x list-[c]olors-display
  ;; "If you don't load the file with (load-file custom-file) somewhere in your init.el,
  ;; none of the settings defined via customize will be applied."
 
- ;; 'which key': Propose way to finish a command, for instance: "C-x..."
- (when nil
-   (use-package which-key
-     :ensure t
-     :config
-     (which-key-mode)
-     (my-init--message-package-loaded "which-key")))
- ;; "which-key is a minor mode for Emacs that displays the key bindings following your currently entered incomplete command (a prefix) in a popup. For example, after enabling the minor mode if you enter C-x and wait for the default of 1 second the minibuffer will expand with all of the available key bindings that follow C-x (or as many as space allows given your settings)."
- ;; q to escape
- ;; may negatively interfere with ESUP
- 
  ;; how unfinished commands in the echo area:
  (setq echo-keystrokes 0.1) ; or -1
  ;; documentation: M-x describe-variable (C-h v) echo-keystrokes
@@ -562,13 +551,6 @@ M-x list-[c]olors-display
  ;;
  ;; possible alernative: use-package command-log-mode
  ;;    then (command-log-mode)
-
- ;; Have a persistent scratch buffer:
- (when nil
-   (use-package persistent-scratch
-     :config
-     (persistent-scratch-setup-default)
-     (my-init--message-package-loaded "persistent-scratch")))
 
  ;; backup files:
  (setq backup-directory-alist `((".*" . ,temporary-file-directory)))
@@ -594,15 +576,6 @@ M-x list-[c]olors-display
  ;;    (keycast-mode-line-mode 1)
  ;;    M-x keycast-mode-line-mode
 
- ;; multiple cursor:
-
- (when nil
-   (require 'multiple-cursors)
-   (global-set-key (kbd "C->") 'mc/mark-next-like-this)
-   (global-set-key (kbd "C-<") 'mc/mark-previous-like-this)
-   (global-set-key (kbd "C-c C-<") 'mc/mark-all-like-this)
-   (global-set-key (kbd "C-c m l") 'mc/edit-lines))
- 
  ) ; end of init section
 
 

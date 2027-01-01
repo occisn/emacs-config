@@ -16,19 +16,6 @@
 
  ;; === eshell
 
- (defun my--org-babel-load-eshell (&rest _args)
-   (message "Preparing org-mode babel for eshell...")
-   (add-to-list 'org-babel-load-languages '(eshell . t))
-   (org-babel-do-load-languages 'org-babel-load-languages org-babel-load-languages)
-   (advice-remove 'org-babel-execute-src-block #'my--org-babel-load-eshell))
-
- (advice-add 'org-babel-execute-src-block
-             :before #'my--org-babel-load-eshell)
-
- (with-eval-after-load 'org
-   (add-to-list 'org-babel-load-languages '(eshell . t))
-   (org-babel-do-load-languages 'org-babel-load-languages org-babel-load-languages))
-
  (defun my--eshell-open-if-necessary ()
    "Check that eshell is open. Otherwise, open it."
    (let ((eshell-buffer (get-buffer "*eshell*")))
@@ -37,42 +24,25 @@
        (eshell))))
 
  (declare-function eshell-send-input "eshell") ; to avoid compilation warning
- (with-eval-after-load 'eshell
-   (defun my--eshell-send-cmd (cmd)
-     "Send CMD to eshell REPL (and open eshell before if necessary)."
-     (interactive)
-     (my--eshell-open-if-necessary)
-     (with-current-buffer "*eshell*"
-       (message "Sending command to eshell: %s" cmd)
-       (goto-char (point-max))
-       (insert cmd)
-       (eshell-send-input))))
+ (defun my--eshell-send-cmd (cmd)
+   "Send CMD to eshell REPL (and open eshell before if necessary)."
+   (interactive)
+   (my--eshell-open-if-necessary)
+   (with-current-buffer "*eshell*"
+     (message "Sending command to eshell: %s" cmd)
+     (goto-char (point-max))
+     (insert cmd)
+     (eshell-send-input)))
 
- (declare-function my--eshell-send-cmd "eshell") ; to avoid compilation warning
- (with-eval-after-load 'eshell
-   (defun my--eshell-cd-to-directory-of-current-buffer-if-not-the-case ()
-     "Send cd command to eshell REPL so that to change eshell current directory to the directory of the current buffer, only if already not the case"
-     (interactive)
-     (my--eshell-open-if-necessary)
-     (if (string=
-          default-directory
-          (with-current-buffer "*eshell*" default-directory))
-         (message "eshell current directory is already the right one")
-       (my--eshell-send-cmd (concat "cd " default-directory)))))
-
- (defvar eshell-prompt-regexp)
- ;; to avoid Warning: reference to free variable ‘eshell-prompt-regexp’
- (with-eval-after-load 'eshell
-   (defun my--eshell-wait-command-termination ()
-     "Wait current command is eshell is terminated."
-     (let ((eshell-buffer (get-buffer "*eshell*")))
-       (with-current-buffer eshell-buffer
-         (let ((prompt-regexp eshell-prompt-regexp))
-           (while (progn
-                    (goto-char (point-max))
-                    (forward-line 0)
-                    (not (looking-at-p prompt-regexp)))
-             (accept-process-output (get-buffer-process eshell-buffer) 0.1)))))))
+ (defun my--eshell-cd-to-directory-of-current-buffer-if-not-the-case ()
+   "Send cd command to eshell REPL so that to change eshell current directory to the directory of the current buffer, only if already not the case"
+   (interactive)
+   (my--eshell-open-if-necessary)
+   (if (string=
+        default-directory
+        (with-current-buffer "*eshell*" default-directory))
+       (message "eshell current directory is already the right one")
+     (my--eshell-send-cmd (concat "cd " default-directory))))
 
  ;; === cmd syntax highlighting in org-mode source blocks
  (with-eval-after-load 'org-src

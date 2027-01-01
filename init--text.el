@@ -5,10 +5,6 @@
 ;;; ===== OTHER EMACS TOOLS =====
 ;;; =============================
 
-(my-init--with-duration-measured-section 
- t
- "Other Emacs tools"
-
  ;; Calculator
  
  ;; Battery
@@ -24,8 +20,6 @@
  ;; M-x memory-report
 
  ;; Key frequency
-
- ) ; end of init section
 
 
 ;;; ===
@@ -84,15 +78,6 @@
    :config (my-init--message-package-loaded "ace-jump-mode")
    :bind ("C-c C-SPC" . ace-jump-mode)) 
 
- ;; alternative = avy
- (when nil
-   (use-package avy
-     :config
-     (progn
-       (global-set-key (kbd "C-c C-SPC") #'avy-goto-word-1)
-       (global-set-key (kbd "C-c C-SPC") #'avy-goto-char-timer)
-       (my-init--message-package-loaded "avy")))) ; end of when nil
-
  ;; C-w kills only if region selected
  (defun my-init--kill-only-if-region-selected (_arg)
    "C-w kills region only if region is selected"
@@ -103,18 +88,6 @@
  (global-set-key (kbd "C-w") #'my-init--kill-only-if-region-selected)
  ;; inspiration: https://andreyorst.gitlab.io/posts/2020-04-29-text-editors/
 
- 
- ;; C-c ; adds ';' comment at the beginning of line
- (when nil
-   (defun my/add-comment-symbol-at-beginning-of-line (nb)
-     "Add ';' character NB times (default: once)  at the beginning of the line."
-     (interactive "p")
-     (save-excursion
-       (beginning-of-line)
-       (dotimes (i (if (null nb) 1 nb))
-         (insert ";"))
-       (insert " ")))
-   (global-set-key (kbd "C-c ;") #'my/add-comment-symbol-at-beginning-of-line)) ; end of when nil
 
  (defun xah-show-kill-ring ()
    "Insert all `kill-ring' content in a new buffer named *copy history*.
@@ -128,18 +101,6 @@ Version 2019-12-02"
        (dolist (x kill-ring )
          (insert x "\n\nhh=============================================================================\n\n"))
        (goto-char (point-min)))))) ; end of init section
-
-
-;;; ===
-;;; ====================
-;;; ===== SPELLING =====
-;;; ====================
-
-(my-init--with-duration-measured-section 
- t
- "Spelling"
-
- ) ; end of init secton
 
 
 ;;; ===
@@ -257,8 +218,8 @@ Version 2019-12-02"
      ("uTau" "Τ")
      ("uUpsilon" "Υ")
      ("uPhi" "Φ")
-     ("ukhi" "Χ")
-     ("upsi" "Ψ")
+     ("uKhi" "Χ")
+     ("uPsi" "Ψ")
      ("uOmega" "Ω")))
 
  (define-abbrev-table 'global-abbrev-table

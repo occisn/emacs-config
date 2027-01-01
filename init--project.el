@@ -97,10 +97,6 @@ Index non-VCS projects with ripgrep (hybrid method) when rg is available."
 
    (counsel-projectile-mode)
 
-   (when nil
-     (ivy-set-actions
-      'counsel-projectile-switch-project
-      '(("z" (lambda (x) (message "hello")) "hello"))))
    ;; for C-c p p, addition of "open dired at the root of the project"
    
    (counsel-projectile-modify-action
@@ -256,7 +252,7 @@ Ignore case.
                                                 (if (assoc tag0 tags-alist)
                                                     (setf (cdr (assoc tag0 tags-alist))
                                                           (+ 1 (cdr (assoc tag0 tags-alist))))
-                                                  (push (cons tag0 0) tags-alist)))))))) ; end of lambda
+                                                  (push (cons tag0 1) tags-alist)))))))) ; end of lambda
                              org-files))
 
          tags-alist)))) ; end of defun
@@ -568,8 +564,9 @@ d1/ d1/a.org d1/b.org d2/ d2/c.org d3/ d3/d.org
  ;; my projectile search:
 
  (defun my/projectile-search (&optional arg)
-   ""
-   (interactive)
+   "Search a regexp in the files of the project, one match after the other.
+With prefix argument ARG, ask for the directory to search in."
+   (interactive "P")
    (let* ((directory (if arg
                          (file-name-as-directory
                           (read-directory-name "Search in directory: "))

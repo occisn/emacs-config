@@ -159,56 +159,6 @@
 
 
 ;;; ===
-;;; === "Warning: ‘let’ with empty body" attributable to paredit
-
-;;; (September 2025)
-
-;;; *Compile-Log* indicates: c:/Users/.../Dropbox/emacs-config/init.el: Warning: ‘let’ with empty body
-
-;;; This is attributable to paredit.
-
-;;; How has it been found?
-
-;;; The initial warning in *Compile-Log* was:
-;;;      Warning (bytecomp): ‘let’ with empty body
-
-;;; To identify the file trigerring the warning, the following advice is implemented:
-(defun dont-delay-compile-warnings (fun type &rest args)
-  (if (eq type 'bytecomp)
-      (let ((after-init-time t))
-        (apply fun type args))
-    (apply fun type args)))
-(advice-add 'display-warning :around #'dont-delay-compile-warnings)
-
-;;; We obtain
-;;;      c:/Users/.../Dropbox/emacs-config/init.el: Warning: ‘let’ with empty body
-;;; So the problem is arising from 'init.el'
-;;;         ... or in a file loaded by 'init.el'?
-
-;;; Let's try the following trick:
-(when nil
-  (defun log-to-compile-buffer (msg)
-    (with-current-buffer (get-buffer-create "*Compile-Log*")
-      (goto-char (point-max))
-      (insert (format "%s\n" msg))))
-  (advice-add 'load :before 
-              (lambda (file &rest _) 
-                (log-to-compile-buffer (format "Loading: %s" file))))
-  (advice-add 'require :before 
-              (lambda (feature &rest _) 
-                (log-to-compile-buffer (format "Requiring: %s" feature)))))
-
-;;; *Compile-Log* indicates:
-;; Requiring: paredit
-;; Requiring: bytecomp
-;; c:/Users/.../Dropbox/emacs-config/init.el: Warning: ‘let’ with empty body
-;; Requiring: package
-
-;;; Conclusion: paredit is the culprit
-
-;;; Confirmation: if we renounce to load it from 'init.el', the warning disappears.
-
-;;; ===
 ;;; === Macro to measure duration of each section of init.el file
 
 (defvar *my-init--section-durations* nil
@@ -997,10 +947,6 @@ v1 as of 2025-09-07; available in occisn/elisp-utils GitHub repository"
 
  (require 'use-package)
 
- (when nil
-   (unless package-archive-contents
-     (package-refresh-contents)))
-
  ;; Print messages on package loading:
  (setq use-package-verbose *my-init--startup-message-verbose*)
  (setq use-package-minimum-reported-time 0.0); report all loading times, no matter how fast
@@ -1082,37 +1028,6 @@ Shall be used in the 'config' section of each package."
  (with-eval-after-load 'org-src
    (add-to-list 'org-src-lang-modes '("easylanguage" . powerlanguage)))
 
- ;; --- Org-babel advice (must register at startup; modules load later) ---
- ;; Each function loads its babel language on first C-c C-c, then removes itself.
-
- (defun my--org-babel-load-python (&rest _args)
-   (message "Preparing org-mode babel for python...")
-   (add-to-list 'org-babel-load-languages '(python . t))
-   (org-babel-do-load-languages 'org-babel-load-languages org-babel-load-languages)
-   (advice-remove 'org-babel-execute-src-block #'my--org-babel-load-python))
- (advice-add 'org-babel-execute-src-block :before #'my--org-babel-load-python)
-
- (defun my--org-babel-load-R (&rest _args)
-   (message "Preparing org-mode babel for R...")
-   (add-to-list 'org-babel-load-languages '(R . t))
-   (org-babel-do-load-languages 'org-babel-load-languages org-babel-load-languages)
-   (advice-remove 'org-babel-execute-src-block #'my--org-babel-load-R))
- (advice-add 'org-babel-execute-src-block :before #'my--org-babel-load-R)
-
- (defun my--org-babel-load-gnuplot (&rest _args)
-   (message "Preparing org-mode babel for gnuplot...")
-   (add-to-list 'org-babel-load-languages '(gnuplot . t))
-   (org-babel-do-load-languages 'org-babel-load-languages org-babel-load-languages)
-   (advice-remove 'org-babel-execute-src-block #'my--org-babel-load-gnuplot))
- (advice-add 'org-babel-execute-src-block :before #'my--org-babel-load-gnuplot)
-
- (defun my--org-babel-load-latex (&rest _args)
-   (message "Preparing org-mode babel for latex...")
-   (add-to-list 'org-babel-load-languages '(latex . t))
-   (org-babel-do-load-languages 'org-babel-load-languages org-babel-load-languages)
-   (advice-remove 'org-babel-execute-src-block #'my--org-babel-load-latex))
- (advice-add 'org-babel-execute-src-block :before #'my--org-babel-load-latex)
-
  ;; --- Deferred language modules (loaded on first file open) ---
  ;; Note: my-init--load-additional-init-file uses load-file-name to resolve
  ;; its directory, but inside with-eval-after-load that variable points to
@@ -1166,7 +1081,6 @@ Shall be used in the 'config' section of each package."
    (with-eval-after-load 'gnuplot-mode
      (load (file-name-sans-extension (concat init-dir "init--lang-gnuplot.el")) nil nil nil t)))
 
- ;; Scilab: removed (empty module)
  (my-init--load-additional-init-file "init--magit.el")
  (my-init--load-additional-init-file "init--hydras.el")
  (my-init--load-additional-init-file "init--tests.el")
@@ -1182,14 +1096,6 @@ Shall be used in the 'config' section of each package."
 (my-init--with-duration-measured-section 
  t
  "End of startup"
-
- ;; (disabled) Package loadhist to know which package depends on deprecated cl package
- ;; in case "Package cl is deprecated":
- (when nil
-   (use-package loadhist
-     :config
-     (my-init--message-package-loaded "loadhist")
-     (message "Message \"Package cl is deprecated\" is due to following packages: %s" (file-dependents (feature-file 'cl)))))
 
  ;; Reverse start-up tricks:
  (when (boundp 'init--file-name-handler-alist-original)
@@ -1218,9 +1124,6 @@ Shall be used in the 'config' section of each package."
  t
  "Display duration and errrors"
 
- ;; (disabled) Eyebrowse shall be loaded at the end, to override org-mode bindings
- ;; (my-init--load-eyebrowse)
- 
  (defun my-init--extract-packages-durations-from-messages-buffer (regexp)
    ""
    (let ((buffer "*Messages*")

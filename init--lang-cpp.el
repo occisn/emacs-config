@@ -24,15 +24,6 @@
  (dolist (mode '(c++-mode-hook c++-ts-mode-hook))
    (add-hook mode (lambda () (display-line-numbers-mode 1))))
 
- ;; === Disable auto-fill in C++ mode (to avoid break lines @ 70)
-
- (when nil
-   (add-hook 'c++-mode-hook
-             (lambda ()
-               (auto-fill-mode -1)
-               (setq fill-column 120))))
- ;; actually handled by eglot/clangd
- 
  ;; === Babel
 
  ;; (C . t) is enough for C and C++
@@ -315,13 +306,7 @@
 
  ;; imenu-list package already loaded in lisp section
  
- ;; === yasnippet... no since abbrev
-
- (when nil
-   (use-package yasnippet
-     :ensure t
-     :config
-     (yas-global-mode 1)))
+ ;; === snippets: see abbrev above (no yasnippet)
 
  ;; === C++ hydra
  

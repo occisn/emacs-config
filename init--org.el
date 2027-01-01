@@ -25,14 +25,6 @@
  ) ; end of init section
 
 
-(my-init--with-duration-measured-section 
- t
- "org-mode B (require org)"
- 
- ;; (require 'org)
-
- ) ; end of init section
-
 
 (my-init--with-duration-measured-section 
  t 
@@ -47,22 +39,6 @@
    ;; ref: https://github.com/syl20bnr/spacemacs/blob/develop/doc/FAQ.org#why-do-some-of-my-org-related-settings-cause-problems
    )
  
- (when nil
-   (with-eval-after-load 'org
-     (setq org-emphasis-alist
-           '(("*" (bold :foreground "Orange" ))
-             ("/" italic)
-             ("_" underline)
-             ("=" (:background "maroon" :foreground "white"))
-             ("~" (:background "deep sky blue" :foreground "MidnightBlue"))
-             ("+" (:strike-through t))))))
- ;; source : https://emacs.stackexchange.com/questions/44081/how-to-tweak-org-emphasis-alist-to-put-e-g-neon-yellow-over-bold-or-italic
-
- ;; hide bold and italics marks in org-mode:
- (when nil
-   (setq org-hide-emphasis-markers t))
- ;; source:  https://howardism.org/Technical/Emacs/orgmode-wordprocessor.html
-
  ;; do not deleted invisible text:
  (setq-default org-catch-invisible-edits 'smart) 
 
@@ -86,12 +62,7 @@
    (call-interactively #'org-occur)
    (outline-hide-body))
  ;; source: https://emacs.stackexchange.com/questions/53208/show-headings-only-in-sparse-tree
-
- (when nil
-   (require 'centered-cursor-mode) ; à transformer en use-package / commands
-   (centered-cursor-mode)
-   ;; https://davidbosman.fr/tux/post/emacs-typewriter-mode/
-   )) ; end of init section
+ ) ; end of init section
 
 (my-init--with-duration-measured-section 
  t 
@@ -166,16 +137,7 @@
  ;; Highlight LaTeX:
  ;; (setq org-highlight-latex-and-related '(latex)) ; attention, peut ralentir considérablement org-mode ; see notes
  ;; Then inline latex like $y=mx+c$ will appear in a different colour in an org-mode file to help it stand out.
- ;; Caution
- (when nil
-   (setq org-highlight-latex-and-related nil))
- 
- ;; LaTeX fragments: change the directory for storage of temporary pics:
- (when nil
-   (setq-local org-preview-latex-image-directory *latex-preview-pics-directory*))
- ;; ref : https://emacs.stackexchange.com/questions/16392/rendering-latex-code-inside-begin-latex-end-latex-in-org-mode-8-3-1
- ;; but directory seems empty?
- 
+
  ;; C-c C-x C-l (org-latex-preview) to preview forms as:
  ;;   $\int_a^b x^2\mathrm{d}x$
  ;;   If $a^2=b$ and \( b=2 \), then the solution must be either $$ a=+\sqrt{2} $$ or \[ a=-\sqrt{2} \].
@@ -212,6 +174,42 @@
 (my-init--with-duration-measured-section 
  t
  "org-mode D (babel and source blocks)"
+
+ ;; Babel languages are loaded one by one, when a block is first executed.
+ ;; (emacs-lisp is loaded by Org itself)
+ 
+ (defvar org-babel-load-languages)      ; to avoid compilation warning
+ (declare-function org-babel-get-src-block-info "ob-core")
+ (declare-function org-babel-do-load-languages "org")
+
+ (defvar *my-init--org-babel-languages*
+   '(("C" . C) ("C++" . C) ("cpp" . C) ("D" . C)
+     ("calc" . calc)
+     ("eshell" . eshell)
+     ("gnuplot" . gnuplot)
+     ("latex" . latex)
+     ("lisp" . lisp)
+     ("maxima" . maxima)
+     ("python" . python)
+     ("R" . R))
+   "Alist of (BLOCK-LANGUAGE . BABEL-LANGUAGE).
+BLOCK-LANGUAGE is the name after `#+BEGIN_SRC'; the code to execute it is
+in the library `ob-BABEL-LANGUAGE'.")
+
+ (defun my-init--org-babel-load-language-of-block (&optional _arg info &rest _)
+   "Load the Babel language of the block about to be executed, if necessary.
+INFO is the block information, as in `org-babel-execute-src-block'."
+   (let* ((block-language (car (or info (org-babel-get-src-block-info t))))
+          (language (cdr (assoc block-language *my-init--org-babel-languages*))))
+     (when (and language
+                (not (alist-get language org-babel-load-languages)))
+       (message "Preparing org-mode babel for %s..." language)
+       (org-babel-do-load-languages
+        'org-babel-load-languages
+        (cons (cons language t) org-babel-load-languages)))))
+
+ (advice-add 'org-babel-execute-src-block
+             :before #'my-init--org-babel-load-language-of-block)
 
  ;; source blocks:
  (declare-function org-babel-mark-block "org") ; to avoid compilation warning
@@ -318,7 +316,7 @@ Fallback : current word.
 
      ;; (5) Word ?
      (unless found
-       (set found (my/copy-word)))
+       (setq found (my/copy-word)))
      
      (unless found
        (message "No word, link, inline code, verbatim text or block found at point."))))
@@ -406,39 +404,6 @@ Clipboard can be pasted into Microsoft Word, Microsoft Teams, Thunderbird and Gm
                                   "-t" "text/html"))
            (message "Region copied as HTML to clipboard via xclip")))))))
  
- (defun my/PREVIOUS-org-copy-to-clipboard-for-microsoft-word-and-teams ()
-   "Copy buffer to clipboard as HTML.
-Clipboard can then be pasted to Microsoft Word or Microsoft Teams. 
-But pasting to Thunderbird or Gmail does not work.
-Requires my/save-region-as-html."
-   (unless (my-init--directory-exists-p *temp-directory*)
-     (error "Temp directory is not valid: %s" *temp-directory*))
-   (let* ((temp-file-name (concat *temp-directory* "org_mode_export_to_outlook_temp.html"))
-          (cmd (concat "powershell -Command \"Get-Content '" temp-file-name "' | Set-Clipboard -AsHtml\"")))
-
-     ;; (1) Convert to HTML and save in file
-     (my/save-region-as-html temp-file-name)
-
-     ;; (2) copy temporary file to clipboard as HTML: 
-     (call-process-shell-command cmd nil 0)
-     ;; (message cmd)
-     (message "Content of the buffer exported to clipboard as HTML.")))
- 
- (defun my/PREVIOUS-org-export-to-html-page-for-thunderbird-outlook-or-gmail ()
-   "Convert buffer to html page and open it.
-Requires my/save-region-as-html."
-   (unless (my-init--directory-exists-p *temp-directory*)
-     (error "Temp directory is not valid: %s" *temp-directory*))
-   (let* ((temp-file-name (concat *temp-directory* "org_mode_export_to_outlook_temp.html"))
-          (cmd (concat "powershell -Command \"& {type '" temp-file-name "' | Set-Clipboard -AsHtml}\"")))
-
-     ;; (1) Convert to HTML and save in file
-     (my/save-region-as-html temp-file-name)
-
-     ;; (2) copy temporary file to clipboard as HTML: 
-     ;; (w32-shell-execute 1 temp-file-name)
-     ))
-
  ) ; end of init section
 
 (my-init--with-duration-measured-section
@@ -620,68 +585,41 @@ With prefix argument NO-TOC, suppress table of contents."
        (let* ((region-start (region-beginning))
               (region-end (region-end))
               (markdown-content (buffer-substring-no-properties region-start region-end))
-              (mode1 "manually")
               (org-content
                (with-temp-buffer
                  (insert markdown-content)
-                 ;; Use pandoc if available, otherwise basic conversion
-                 (if (executable-find "pandoc2")
-                     
-                     (progn
-                       (setq mode1 "with pandoc")
-                       (shell-command-on-region (point-min) (point-max)
-                                                "pandoc -f markdown -t org 2>NUL"
-                                                (current-buffer) t)
-                       ;; 2>NUL to avoid the warning:
-                       ;;    [WARNING] input is not UTF-8 encoded: falling back to latin1.
-
-                       ;; Remove trailing backslashes
-                       (goto-char (point-min))
-                       (while (re-search-forward "\\\\\\\\$" nil t)
-                         (replace-match ""))
-                       (buffer-string)) ; end of Pandoc branch
-
-                   
-                   ;; Fallback: basic manual conversion
-
-
-                   (goto-char (point-min))
-                   ;; Convert headers
-                   (while (re-search-forward "^\\(#+\\) \\(.*\\)$" nil t)
-                     (replace-match (concat (make-string (length (match-string 1)) ?*) 
-                                            " " (match-string 2))))
-                   ;; Convert bold **text** to temporary marker first
-                   (goto-char (point-min))
-                   (while (re-search-forward "\\*\\*\\([^*]+\\)\\*\\*" nil t)
-                     (replace-match "⟨BOLD⟩\\1⟨/BOLD⟩"))
-                   ;; Convert italic *text* to /text/
-                   (goto-char (point-min))
-                   (while (re-search-forward "\\*\\([^*]+\\)\\*" nil t)
-                     (replace-match "/\\1/"))
-                   ;; Convert italic _text_ to /text/
-                   (goto-char (point-min))
-                   (while (re-search-forward "_\\([^_]+\\)_" nil t)
-                     (replace-match "/\\1/"))
-                   ;; Now convert bold markers to org format
-                   (goto-char (point-min))
-                   (while (re-search-forward "⟨BOLD⟩\\([^⟨]+\\)⟨/BOLD⟩" nil t)
-                     (replace-match "*\\1*"))
-                   ;; Convert code `text` to =text=
-                   (goto-char (point-min))
-                   (while (re-search-forward "`\\([^`]+\\)`" nil t)
-                     (replace-match "=\\1="))
-                   ;; Convert links [text](url) to [[url][text]]
-                   (goto-char (point-min))
-                   (while (re-search-forward "\\[\\([^]]+\\)\\](\\([^)]+\\))" nil t)
-                     (replace-match "[[\\2][\\1]]"))
-                   (buffer-string)
-
-                   
-                   
-                   
-                   ))))
+                 (goto-char (point-min))
+                 ;; Convert headers
+                 (while (re-search-forward "^\\(#+\\) \\(.*\\)$" nil t)
+                   (replace-match (concat (make-string (length (match-string 1)) ?*) 
+                                          " " (match-string 2))))
+                 ;; Convert bold **text** to temporary marker first
+                 (goto-char (point-min))
+                 (while (re-search-forward "\\*\\*\\([^*]+\\)\\*\\*" nil t)
+                   (replace-match "⟨BOLD⟩\\1⟨/BOLD⟩"))
+                 ;; Convert italic *text* to /text/
+                 (goto-char (point-min))
+                 (while (re-search-forward "\\*\\([^*]+\\)\\*" nil t)
+                   (replace-match "/\\1/"))
+                 ;; Convert italic _text_ to /text/
+                 (goto-char (point-min))
+                 (while (re-search-forward "_\\([^_]+\\)_" nil t)
+                   (replace-match "/\\1/"))
+                 ;; Now convert bold markers to org format
+                 (goto-char (point-min))
+                 (while (re-search-forward "⟨BOLD⟩\\([^⟨]+\\)⟨/BOLD⟩" nil t)
+                   (replace-match "*\\1*"))
+                 ;; Convert code `text` to =text=
+                 (goto-char (point-min))
+                 (while (re-search-forward "`\\([^`]+\\)`" nil t)
+                   (replace-match "=\\1="))
+                 ;; Convert links [text](url) to [[url][text]]
+                 (goto-char (point-min))
+                 (while (re-search-forward "\\[\\([^]]+\\)\\](\\([^)]+\\))" nil t)
+                   (replace-match "[[\\2][\\1]]"))
+                 (buffer-string))))
          (kill-new org-content)
-         (message "Region converted to Org-mode (%s) and copied to clipboard" mode1))
+         (message "Region converted to Org-mode and copied to clipboard"))
      (message "No region selected")))
 
  (defun my--markdown-to-org-convert (text)

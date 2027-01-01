@@ -74,54 +74,13 @@
    ;; :requires ivy
    :defer nil                    ; otherwise C-x C-r = find-file-read-only
    :config (my-init--message-package-loaded "counsel")
-   :bind (("M-x" . counsel-M-x) ; enriched by ivy-rich ; (global-set-key (kbd "M-x") 'counsel-M-x)
+   :bind (("M-x" . counsel-M-x) ; (global-set-key (kbd "M-x") 'counsel-M-x)
           ("C-x C-f" . counsel-find-file) ; (global-set-key (kbd "C-x C-f") 'counsel-find-file)
-          ("C-x C-r" . my-init--recent-files-or-directories) ; files: counsel-recentf enriched by ivy-rich
-          ("C-c b" . counsel-bookmark) ; enriched by ivy-rich ; file bookmark - see below
+          ("C-x C-r" . my-init--recent-files-or-directories) ; files: counsel-recentf
+          ("C-c b" . counsel-bookmark) ; file bookmark - see below
           ("C-:" . counsel-company)
-          ("C-h v" . counsel-describe-variable) ; enriched by ivy-rich
+          ("C-h v" . counsel-describe-variable)
           ))) ; end of init section
-
-(my-init--with-duration-measured-section
- nil ; <----------------- not loaded
- "Ivy, swiper, counsel D (all-the-icons-ivy)"
-
- (use-package all-the-icons-ivy
-   ;; :init (add-hook 'after-init-hook 'all-the-icons-ivy-setup)
-   ;; :after (ivy)
-   :config
-   (all-the-icons-ivy-setup)
-   (my-init--message-package-loaded "all-the-icons-ivy"))) ; end of init section
-
-(my-init--with-duration-measured-section
- nil ; <-----------------  not loaded
- "Ivy, swiper, counsel E (ivy-rich)"
-
- (use-package ivy-rich
-   ;; :after (ivy)
-   ;; :defer nil
-   ;; :after (counsel ivy)
-   :config
-   (my-init--message-package-loaded "ivy-rich")
-   (setcdr (assq t ivy-format-functions-alist) #'ivy-format-function-line)
-   (ivy-rich-mode 1))
- ;; to avoid error, use melpa and not melpa-stable
- ;; see https://github.com/Yevgnen/ivy-rich/issues/88
- ;; calls dired
- ) ; end of init section
-
-(my-init--with-duration-measured-section
- nil ; <---------------- not loaded
- "Ivy, swiper, counsel F (all-the-icons-ivy-rich)"
-
- (use-package all-the-icons-ivy-rich
-   ;; :after (ivy)
-   :config
-   (all-the-icons-ivy-rich-mode 1)
-   (my-init--message-package-loaded "all-the-icons-ivy-rich"))
-
- ;; note: ivy-switch-buffer is modified by ivy-rich
- ) ; end of init section
 
 (my-init--with-duration-measured-section
  t

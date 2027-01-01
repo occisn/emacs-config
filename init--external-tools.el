@@ -285,14 +285,6 @@ To be called from hydra."
    (interactive)
    (my-init--dired-open-directory-if-valid "local repos" *local-repos-directory*))
 
- (when nil
-   (defun my/open-shared-drives ()
-     "Open shared drives M: and S:"
-     (interactive)
-     (message "Opening shared network drives M: and S: from Emacs")
-     (call-process-shell-command "explorer M:" nil 0)
-     (call-process-shell-command "explorer S:" nil 0)))
-
  (when *my-init--windows-p*
    (defhydra hydra-windows-executables (:exit t :hint nil) ;  :columns 1)
      "

@@ -122,24 +122,8 @@
  ;; ==
  ;; === (EL+CL) Babel
  
- (defun my--org-babel-load-lisp (&rest _args)
-   (message "Preparing org-mode babel for lisp...")
-   (add-to-list 'org-babel-load-languages '(lisp . t))
-   (org-babel-do-load-languages 'org-babel-load-languages org-babel-load-languages)
-   (advice-remove 'org-babel-execute-src-block #'my--org-babel-load-lisp))
+ ;; see `*my-init--org-babel-languages*' in init--org.el
 
- (advice-add 'org-babel-execute-src-block
-             :before #'my--org-babel-load-lisp)
-
- (defun my--org-babel-load-emacs-lisp (&rest _args)
-   (message "Preparing org-mode babel for emacs-lisp...")
-   (add-to-list 'org-babel-load-languages '(emacs-lisp . t))
-   (org-babel-do-load-languages 'org-babel-load-languages org-babel-load-languages)
-   (advice-remove 'org-babel-execute-src-block #'my--org-babel-load-emacs-lisp))
-
- (advice-add 'org-babel-execute-src-block
-             :before #'my--org-babel-load-emacs-lisp)
- 
  ;; ===
  ;; === (EL+CL) Show line number on the left
 
@@ -187,14 +171,6 @@
        (indent-region (point-min) (point-max))
 
        (recenter-top-bottom))))
-
- (when nil
-   (use-package aggressive-indent
-     ;; defer
-     :config
-     (add-hook 'emacs-lisp-mode-hook #'aggressive-indent-mode)
-     (add-hook 'lisp-mode-hook #'aggressive-indent-mode)
-     (my-init--message-package-loaded "aggressive-indent")))
 
  ;; ===
  ;; === (EL+CL) Extra font (for bound variables and quoted expressions)
@@ -245,7 +221,7 @@
    :bind ("C-=". er/expand-region))
 
  ;; ===
- ;; === (EL+CL) Completion (company & ac-slime)
+ ;; === (EL+CL) Completion (company)
 
  ;; C-M-i, C-:
 
@@ -280,17 +256,6 @@
          slime-company-after-completion 'slime-company-just-one-space)
    (define-key company-active-map (kbd "\C-d") 'company-show-doc-buffer)
    (define-key company-active-map (kbd "M-.") 'company-show-location)
-   (when nil
-     (defun slime-show-description (string package)
-       "source: https://github.com/digikar99/emacs-noob/blob/slime-company/init.el"
-       (let ((bufname (slime-buffer-name :description)))
-         (slime-with-popup-buffer (bufname :package package
-                                           :connection t
-                                           :select slime-description-autofocus)
-                                  (when (string= bufname "*slime-description*")
-                                    (with-current-buffer bufname (slime-company-doc-mode)))
-                                  (princ string)
-                                  (goto-char (point-min))))))
    (my-init--message-package-loaded "slime-company"))
 
  ;; and activate slime-company in slime below
@@ -307,30 +272,6 @@
  ;; To complete in buffer: (mini-buffer?)
  (define-key lisp-mode-map (kbd "C-M-i") #'complete-symbol) ; counsel-cl is deprecated
  ;; (define-key slime-repl-mode-map (kbd "C-M-i") #'complete-symbol) 
-
- ;; (3) NOT USED Common Lisp : ac-slime
-
- (when nil
-   (use-package auto-complete
-     :config
-     (setq-default ac-sources '(ac-source-abbrev ac-source-dictionary ac-source-words-in-same-mode-buffers))
-     (add-hook 'auto-complete-mode-hook 'ac-common-setup)
-     ;; (global-auto-complete-mode t)
-     (add-to-list 'ac-modes 'lisp-mode)
-     (setq ac-auto-start 2)
-     (my-init--message-package-loaded "auto-complete"))
-
-   (use-package ac-slime
-     :after (slime auto-complete)
-     :config
-     (add-hook 'slime-mode-hook 'set-up-slime-ac)
-     (add-hook 'slime-repl-mode-hook 'set-up-slime-ac)
-     (eval-after-load "auto-complete"
-       '(add-to-list 'ac-modes 'slime-repl-mode))
-     (setq ac-auto-show-menu 0.3)
-     (my-init--message-package-loaded "ac-slime")
-     ;; (define-key ac-mode-map (kbd "C-M-i") 'ac-complete)
-     )) ; end of when nil
 
  ;;; ===
  ;;; === (EL) Jump to REPL (IELM) and variants
@@ -436,19 +377,12 @@ Otherwise, split vertically and start (or show) ielm in the other window."
    ;; --dynamic-space-size 2048" ; 1024 by default ; otherwis "sbcl --dynamic-space-size 2048" ; "nohup sbcl"?
    ;; (setq inferior-lisp-program "sbcl --dynamic-space-size 16GB")
    
-   (when nil
-     (setf asdf:*compile-file-warnings-behaviour* :error))
-   ;; ... so that the compilation notes goes foreground
-   ;; source : http://hectorhon.blogspot.com/2020/02/getting-compilation-output-of-asdfload.html
-   
    ;; (setq slime-auto-connect 'ask)
    ;; Byte-compile warning:
    ;;    ‘slime-auto-connect’ is an obsolete variable (as of 2.5)
    ;;    use ‘slime-auto-start’ instead.
    (setq slime-auto-start 'ask)
 
-   (when nil
-     (setq slime-compilation-finished-hook 'slime-show-compilation-log)) ; end of when nil
    ;; see https://github.com/slime/slime/blob/master/slime.el
 
    ;; Removing the compilation error prompt
@@ -592,11 +526,7 @@ For instance: 'aa bb cc' --> ('aa' 'bb cc')
    "If a matching paren is off-screen, echo the matching line."
    (prog1 (apply orig-fun args)
      (when (char-equal (char-syntax (char-before (point))) ?\))
-       (let ((_matching-text (blink-matching-open)))
-         (when nil (message "hello")) ; to avoid compilation warning: ‘let’ with empty body
-         ;; (when _matching-text
-         ;;   (message _matching-text))
-         ))))
+       (blink-matching-open))))
  (advice-add 'paredit-blink-paren-match :around #'my-echo-paren-matching-line-2)
  ;; inspiration: https://stackoverflow.com/questions/13575554/display-line-of-matching-bracket-in-the-minibuffer
 
@@ -757,15 +687,6 @@ With Electric Indent Mode enabled, inserts a newline and indents
  ;; Bind it to C-c C-n only in emacs-lisp-mode
  (define-key emacs-lisp-mode-map (kbd "C-c C-n") 'my/native-compile-elisp)
  
- ;; ===
- ;; === (EL) Documentation
-
- (when nil
-   (use-package suggest
-     ;; :mode ("\\.el\\'" . emacs-lisp-mode)
-     :commands suggest
-     :config (my-init--message-package-loaded "suggest")))
-
  ;; ===
  ;; === (EL) Propose function arguments: eldoc
 
@@ -1030,14 +951,14 @@ If the target test file does not exist, create it and report via a message."
    "Delete all FASL files in the current dired directory.
 (v1 as of 2025-10-31)"
    (interactive)
-   (let ((files (directory-files default-directory t "\\.\\(fasl\\|fasl\\)$")))
+   (let ((files (directory-files default-directory t "\\.fasl$")))
      (if files
          (progn
            (dolist (file files)
              (delete-file file))
            (revert-buffer)
            (message "Deleted %d fasl file(s)" (length files)))
-       (message "No fasl file identfied."))))
+       (message "No fasl file identified."))))
 
  ;; ===
  ;; === (CL) show *slime-compilation* buffer
@@ -1153,42 +1074,6 @@ Removes:
  ;; from the REPL, it works, but *slime-compilation* does not update
  ;; For *slime-compilation* to update, we have to launch the command
  ;; from slime:
-
- (defun my/asdf-system-name-from-buffer ()
-   "Return the ASDF system name associated with the current buffer (file or dired).
-Ignores any .asd files whose names contain 'test' (case-insensitive).
-Return NIL if no system found.
-(v1, as of 2025-11-02)"
-   (interactive)
-   (let* ((start-dir
-           (cond
-            ((derived-mode-p 'dired-mode)
-             (dired-current-directory))
-            ((buffer-file-name)
-             (file-name-directory (buffer-file-name)))
-            (t nil)))
-          (asdf-system-name nil))
-     (when start-dir
-       (when-let* ((dir
-                    (locate-dominating-file
-                     start-dir
-                     (lambda (d)
-                       (seq-some
-                        (lambda (f)
-                          (and (string-match-p "\\.asd\\'" f)
-                               (let ((case-fold-search t))
-                                 (not (string-match-p "test" f)))))
-                        (directory-files d))))))
-         (when-let ((asd
-                     (car (seq-filter
-                           (lambda (f)
-                             (and (string-match-p "\\.asd\\'" f)
-                                  (let ((case-fold-search t))
-                                    (not (string-match-p "test" f)))))
-                           (directory-files dir t)))))
-           
-           (setq asdf-system-name (file-name-base asd)))))
-     asdf-system-name))
 
  (defun my/asdf-system-name-from-directory (start-dir)
    "Walk upward from START-DIR to the nearest dir containing a .asd file.
@@ -1342,18 +1227,6 @@ Return nil if none can be determined.
        (my/asdf-system-name-from-repl-package)
      (my/asdf-system-shortest-name)))
 
- (defun my/asdf-force-reload-system-corresponding-to-current-buffer ()
-   "Force reload current ASDF system.
-(v1, as of 2025-11-02)"
-   (interactive)
-   (let ((asdf-system-name (my/asdf-system-name-from-buffer)))
-     (if (null asdf-system-name)
-         (message "No ASDF system found.")
-       (slime-eval-async `(asdf:load-system ,asdf-system-name :force t)
-                         (lambda (_result)
-                           (message "System %s has been force-reloaded" asdf-system-name))))))
-
- ;; Alternative:
  (defun my/slime-force-reload-current-system ()
    "Force reload the ASDF system associated with the current buffer or REPL."
    (interactive)
@@ -1396,19 +1269,6 @@ Return nil if none can be determined.
                  (slime-switch-to-output-buffer)
                  (slime-restart-inferior-lisp))))
  
- (defun my/asdf-force-test-system-corresponding-to-current-buffer ()
-   "Force test current ASDF system.
-(v1, as of 2025-11-02)
-"
-   (interactive)
-   (let ((asdf-system-name (my/asdf-system-name-from-buffer)))
-     (if (null asdf-system-name)
-         (message "No ASDF system found.")
-       (slime-eval-async `(asdf:test-system ,asdf-system-name :force t)
-                         (lambda (_result)
-                           (message "System %s has been force-tested" asdf-system-name))))))
-
- ;; Alternative:
  (defun my/slime-force-test-current-system ()
    "Force test the ASDF system associated with the current buffer or REPL."
    (interactive)
@@ -1550,25 +1410,28 @@ stripping \"-tests\" suffix if present)."
  ;; ===
  ;; === my/dired-clean-build-artifacts
 
- (defun my/delete-to-recycle-bin (file)
-   "Move FILE to trash. On Windows, uses the Recycle Bin via PowerShell.
-On Linux, uses trash-put (from trash-cli package) or move-file-to-trash as fallback.
-Returns t on success, nil on failure.
-Note: (setq delete-by-moving-to-trash t) does not seem enough on Windows.
-(v1, available in occisn/emacs-utils GitHub repository, 2025-12-27)"
-   (condition-case err
-       (if *my-init--windows-p*
-           (let* ((file-path (convert-standard-filename file))
-                  (ps-command (format
-                               "Add-Type -AssemblyName Microsoft.VisualBasic; [Microsoft.VisualBasic.FileIO.FileSystem]::DeleteFile('%s', 'OnlyErrorDialogs', 'SendToRecycleBin')"
-                               file-path)))
-             (call-process "powershell.exe" nil nil nil
-                           "-NoProfile" "-NonInteractive" "-Command" ps-command)
-             (not (file-exists-p file)))
-         ;; Linux: use trash-put from trash-cli
-         (call-process "trash-put" nil nil nil (expand-file-name file))
-         (not (file-exists-p file)))
-     (error nil)))
+ (defun my/delete-files-to-recycle-bin (files)
+   "Move FILES to trash, all at once, and return the list of those not deleted.
+On Windows, uses the Recycle Bin via a single PowerShell process.
+On Linux, uses trash-put (from trash-cli package).
+Note: (setq delete-by-moving-to-trash t) does not seem enough on Windows."
+   (ignore-errors
+     (if *my-init--windows-p*
+         ;; the names are passed through a file, since a command line has a limited length
+         (let ((list-file (make-temp-file "emacs-recycle-" nil ".txt")))
+           (unwind-protect
+               (progn
+                 (let ((coding-system-for-write 'utf-8-unix))
+                   (write-region (mapconcat #'convert-standard-filename files "\n")
+                                 nil list-file nil 'silent))
+                 (call-process "powershell.exe" nil nil nil
+                               "-NoProfile" "-NonInteractive" "-Command"
+                               (format "Add-Type -AssemblyName Microsoft.VisualBasic; foreach ($f in Get-Content -LiteralPath %s -Encoding UTF8) { try { [Microsoft.VisualBasic.FileIO.FileSystem]::DeleteFile($f, 'OnlyErrorDialogs', 'SendToRecycleBin') } catch { } }"
+                                       (my-init--powershell-quote list-file))))
+             (delete-file list-file)))
+       (apply #'call-process "trash-put" nil nil nil
+              (mapcar #'expand-file-name files))))
+   (seq-filter #'file-exists-p files))
 
 
  (defun dired-clean--find-files-recursively (dir extensions exceptions)
@@ -1600,7 +1463,7 @@ Returns the immediate subdirectory path, or nil if FILE is directly in ROOT-DIR.
 
  (defun my/dired-clean-build-artifacts ()
    "Delete .o, .fasl, and .exe files recursively in subdirectories.
-Shows files first, then deletes with a progress bar.
+Shows files first, then deletes them all at once.
 Files are moved to Windows Recycle Bin."
    (interactive)
    (let* ((dir (dired-current-directory))
@@ -1665,34 +1528,19 @@ Files are moved to Windows Recycle Bin."
                           total))
            (user-error "Aborted"))
 
-         ;; ---- DELETE PHASE WITH PROGRESS BAR ----
-         (let ((count 0)
-               (bar-width 30))
-           (dolist (file all-files)
-             (setq count (1+ count))
-
-             ;; Progress bar
-             (let* ((percent (/ (* 100.0 count) total))
-                    (filled (/ (* bar-width count) total))
-                    (bar (concat
-                          "[" (make-string filled ?#)
-                          (make-string (- bar-width filled) ?-)
-                          "]")))
-               (message "Deleting %s %3.0f%% (%d/%d)"
-                        bar percent count total))
-
-             ;; Delete
-             (let ((immediate-subdir
-                    (dired-clean--get-immediate-subdir file dir)))
-               (if (my/delete-to-recycle-bin file)
-                   (let ((existing (assoc immediate-subdir deleted-files)))
-                     (if existing
-                         (setcdr existing (cons file (cdr existing)))
-                       (push (cons immediate-subdir (list file))
-                             deleted-files)))
-                 (push file failed-files))))
-
-           (message "Deletion complete."))))
+         ;; ---- DELETE PHASE ----
+         (message "Deleting %d files..." total)
+         (setq failed-files (my/delete-files-to-recycle-bin all-files))
+         (dolist (file all-files)
+           (unless (member file failed-files)
+             (let* ((immediate-subdir
+                     (dired-clean--get-immediate-subdir file dir))
+                    (existing (assoc immediate-subdir deleted-files)))
+               (if existing
+                   (setcdr existing (cons file (cdr existing)))
+                 (push (cons immediate-subdir (list file))
+                       deleted-files)))))
+         (message "Deletion complete.")))
 
      ;; ---- REPORT PHASE (unchanged logic) ----
      (with-current-buffer (get-buffer-create buffer-name)
@@ -1905,13 +1753,6 @@ SPECIFIC: Slime: [e] : slime || M-x slime || ,quit
    ("a" #'my/go-to-asd)
    ("c" #'my-cl-occur)
    ("e" #'slime)
-   ;; ("f" (lambda () 
-   ;;        (interactive)
-   ;;        (let ((key (read-char "l (force-reload) or t (force-test): ")))
-   ;;          (cond 
-   ;;           ((eq key ?l) (my/asdf-force-reload-system-corresponding-to-current-buffer))
-   ;;           ((eq key ?t) (my/asdf-force-test-system-corresponding-to-current-buffer)))))
-   ;;  "submenu f")
    ("h" #'hs-hide-all)
    ("i" #'my/indent-lisp-buffer)
    ("m" #'imenu)
@@ -1986,18 +1827,6 @@ q to abort
  ;; about IELM : https://www.reddit.com/r/lisp/comments/mz94vu/whats_the_value_in_using_a_repl_for_elisp/
 
  ;; ielm = i(nteractif) el(isp)m(ode)
-
- (when nil
-   (defun ielm-auto-complete ()
-     "Enables `auto-complete' support in \\[ielm]."
-     (setq ac-sources '(ac-source-functions
-                        ac-source-variables
-                        ac-source-features
-                        ac-source-symbols
-                        ac-source-words-in-same-mode-buffers))
-     (add-to-list 'ac-modes 'inferior-emacs-lisp-mode)
-     (auto-complete-mode 1)
-     (add-hook 'ielm-mode-hook 'ielm-auto-complete)))
 
  ;; https://www.masteringemacs.org/article/evaluating-elisp-emacs
 

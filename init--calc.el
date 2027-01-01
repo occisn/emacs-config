@@ -19,16 +19,7 @@
  ;; https://news.ycombinator.com/item?id=15939165
  ;; https://www.gnu.org/software/emacs/manual/html_node/calc/index.html#Top
 
- (defvar org-babel-load-languages)      ; to avoid compilation warning
-
- (defun my--org-babel-load-calc (&rest _args)
-   (message "Preparing org-mode babel for calc...")
-   (add-to-list 'org-babel-load-languages '(calc . t))
-   (org-babel-do-load-languages 'org-babel-load-languages org-babel-load-languages)
-   (advice-remove 'org-babel-execute-src-block #'my--org-babel-load-calc))
-
- (advice-add 'org-babel-execute-src-block
-             :before #'my--org-babel-load-calc)
+ ;; Babel: see `*my-init--org-babel-languages*' in init--org.el
  ;; https://www.reddit.com/r/emacs/comments/i6zuau/calc_source_blocks_in_orgmode_best_practices/
  ;; https://github.com/dfeich/org-babel-examples/blob/master/calc/calc.org
  
@@ -40,8 +31,8 @@
        (let* ((region-as-string (buffer-substring-no-properties (region-beginning) (region-end))))
          (read-kbd-macro (region-beginning) (region-end))
          (message "Ready to execute (X): %s ... %s"
-                  (substring region-as-string 0 10)
-                  (substring region-as-string -10 nil))
+                  (substring region-as-string 0 (min 10 (length region-as-string)))
+                  (substring region-as-string (- (min 10 (length region-as-string)))))
          (let ((w (get-buffer-window "*Calculator*")))
            (if (null w)
                (message "No window is displaying Calc!")
@@ -58,8 +49,8 @@
          (let* ((region-as-string (buffer-substring-no-properties (region-beginning) (region-end))))
            (read-kbd-macro (region-beginning) (region-end))
            (message "Ready to execute (X): %s ... %s"
-                    (substring region-as-string 0 10)
-                    (substring region-as-string -10 nil))
+                    (substring region-as-string 0 (min 10 (length region-as-string)))
+                    (substring region-as-string (- (min 10 (length region-as-string)))))
            (let ((w (get-buffer-window "*Calculator*")))
              (if (null w)
                  (message "No window is displaying Calc!")

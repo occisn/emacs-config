@@ -27,25 +27,9 @@
  (dolist (mode '(c-mode-hook c-ts-mode-hook))
    (add-hook mode (lambda () (display-line-numbers-mode 1))))
 
- ;; === Disable auto-fill in C++ mode (to avoid break lines @ 70)
-
- (when nil
-   (add-hook 'c++-mode-hook
-             (lambda ()
-               (auto-fill-mode -1)
-               (setq fill-column 120))))
- ;; actually handled by eglot/clangd
-
  ;; === Babel
 
- (defun my--org-babel-load-C (&rest _args)
-   (message "Preparing org-mode babel for C...")
-   (add-to-list 'org-babel-load-languages '(C . t))
-   (org-babel-do-load-languages 'org-babel-load-languages org-babel-load-languages)
-   (advice-remove 'org-babel-execute-src-block #'my--org-babel-load-C))
-
- (advice-add 'org-babel-execute-src-block
-             :before #'my--org-babel-load-C)
+ ;; see `*my-init--org-babel-languages*' in init--org.el
 
  ;; === let compilation window auto-scroll
 
@@ -476,51 +460,7 @@ If filename begins with a digit, prefix with X_."
        (add-to-list 'major-mode-remap-alist '(c-mode . c-ts-mode))
      (my-init--warning "!! c tree-sitter dll not found: %s" ts-lib)))
 
- ;; === lsp (alternative to eglot)
-
- (when nil
-   (use-package lsp-mode
-     ;; :ensure t is usually implied if you use package management, but explicit is fine
-     :commands (lsp lsp-deferred)
-     :init
-     ;; Set the key prefix for all lsp commands (e.g., C-c l f for format)
-     (setq lsp-keymap-prefix "C-c l")
-
-     :config
-     ;; Optional: Better error highlighting with flycheck (instead of default flymake)
-     ;; Requires installing the flycheck package separately.
-     (setq lsp-diagnostics-provider :flycheck)
-     ;; Optional: Enable Which-Key integration for better command discovery
-     (lsp-enable-which-key-integration t)
-     (my-init--message-package-loaded "lsp-mode")
-
-     :hook
-     ;; Start lsp-mode (specifically `lsp-deferred`) for C and C++ major modes.
-     ;; `lsp-deferred` waits a moment before starting, preventing Emacs from hanging.
-     ((c-mode c-ts-mode) . lsp-deferred)))
-
- (when nil
-   (use-package lsp-ui
-     :ensure t
-     :hook
-     ;; Enable lsp-ui-mode whenever lsp-mode is active
-     (lsp-mode . lsp-ui-mode)
-
-     :config
-     (my-init--message-package-loaded "lsp-ui")
-
-     :custom
-     ;; Display documentation pop-ups at the bottom of the window
-     (lsp-ui-doc-position 'bottom)
-     ;; Make the pop-up documentation a bit faster
-     (lsp-ui-doc-delay 0.8)
-     ;; Show lsp-ui-sideline only when the cursor is on the diagnostic
-     (lsp-ui-sideline-show-hover nil)))
-
- ;; Note: lsp-mode automatically registers itself as a company backend,
- ;; so you don't need a separate `company-lsp` package.
- 
- ;; === Eglot (alternative to lsp)
+ ;; === Eglot
 
  (when t
    
@@ -546,10 +486,6 @@ If filename begins with a digit, prefix with X_."
                                           "--completion-style=detailed"
                                           )))
 
-     ;; Optional: Enable snippet completion (requires yasnippet to be active)
-     (when nil
-       (when (featurep 'yasnippet)
-         (setq eglot-snippet-insertion 'yasnippet)))
      (my-init--message-package-loaded "eglot")
 
      (define-key eglot-mode-map (kbd "C-c a") #'eglot-code-actions))
@@ -646,13 +582,7 @@ If filename begins with a digit, prefix with X_."
 
  ;; imenu-list package already loaded in lisp section
  
- ;; === yasnippet... no since abbrev
-
- (when nil
-   (use-package yasnippet
-     :ensure t
-     :config
-     (yas-global-mode 1)))
+ ;; === snippets: see abbrev above (no yasnippet)
 
  ;; === C hydra
  

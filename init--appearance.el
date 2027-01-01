@@ -41,9 +41,15 @@
               do (insert (format "%s %s \n" i font-name)))
      (goto-char (point-min))))
 
+ (defvar *my-init--font-families* nil
+   "Cache of `font-family-list', which is slow to compute.")
+
  (defun my-init--font-exists-p (font-name)
-   "Check if font identified by NAME is available."
-   (member font-name (font-family-list)))
+   "Check if font identified by FONT-NAME is available.
+A font installed while Emacs is running is only seen after a restart."
+   (unless *my-init--font-families*
+     (setq *my-init--font-families* (font-family-list)))
+   (member font-name *my-init--font-families*))
  ;; inspiration: Xah Lee in http://ergoemacs.org/emacs/emacs_list_and_set_font.html
  ;; alternative: (find-font (font-spec :name name))
 
@@ -70,66 +76,6 @@ In each list, the preferred font comes first; absent fonts are skipped."
    (if (my-init--font-exists-p font-name)
        (set-frame-font (format "%s %s" font-name size) nil t)
      (error "Font is not available: %s" font-name)))
-
- (when nil
-
-   ;; WARNING reference to free variable ‘efs/default-font-size’
-   
-   (defun my/set-firacode-fonts ()
-     "Sets Fira code fonts."
-     (if (not (my-init--font-exists-p "Fira Code Retina"))
-         (error "Font is not available: Fira Code Retina")
-       (if (not (my-init--font-exists-p "Cantarell"))
-           (error "Font is not available: Cantarell")
-         (defvar efs/default-font-size 80))       ; 90 ; 180
-       (defvar efs/default-variable-font-size 80) ; 90 ; 180
-       (set-face-attribute 'default nil :font "Fira Code Retina" :height efs/default-font-size)
-       ;; Set the fixed pitch face
-       (set-face-attribute 'fixed-pitch nil :font "Fira Code Retina" :height efs/default-font-size)
-       ;; Set the variable pitch face
-       (set-face-attribute 'variable-pitch nil :font "Cantarell" :height efs/default-variable-font-size :weight 'regular)))
-
-   (defun my/set-firacode-fonts80 ()
-     "Sets Fira code fonts."
-     (if (not (my-init--font-exists-p "Fira Code Retina"))
-         (error "Font is not available: Fira Code Retina")
-       (if (not (my-init--font-exists-p "Cantarell"))
-           (error "Font is not available: Cantarell")
-         (defvar efs/default-font-size 80))       ; 90 ; 180
-       (defvar efs/default-variable-font-size 80) ; 90 ; 180
-       (set-face-attribute 'default nil :font "Fira Code Retina" :height efs/default-font-size)
-       ;; Set the fixed pitch face
-       (set-face-attribute 'fixed-pitch nil :font "Fira Code Retina" :height efs/default-font-size)
-       ;; Set the variable pitch face
-       (set-face-attribute 'variable-pitch nil :font "Cantarell" :height efs/default-variable-font-size :weight 'regular)))
-
-   (defun my/set-firacode-fonts85 ()
-     "Sets Fira code fonts."
-     (if (not (my-init--font-exists-p "Fira Code Retina"))
-         (error "Font is not available: Fira Code Retina")
-       (if (not (my-init--font-exists-p "Cantarell"))
-           (error "Font is not available: Cantarell")
-         (defvar efs/default-font-size 85))       ; 90 ; 180
-       (defvar efs/default-variable-font-size 85) ; 90 ; 180
-       (set-face-attribute 'default nil :font "Fira Code Retina" :height efs/default-font-size)
-       ;; Set the fixed pitch face
-       (set-face-attribute 'fixed-pitch nil :font "Fira Code Retina" :height efs/default-font-size)
-       ;; Set the variable pitch face
-       (set-face-attribute 'variable-pitch nil :font "Cantarell" :height efs/default-variable-font-size :weight 'regular)))
-
-   (defun my/set-firacode-fonts90 ()
-     "Sets Fira code fonts."
-     (if (not (my-init--font-exists-p "Fira Code Retina"))
-         (error "Font is not available: Fira Code Retina")
-       (if (not (my-init--font-exists-p "Cantarell"))
-           (error "Font is not available: Cantarell")
-         (defvar efs/default-font-size 90))       ; 90 ; 180
-       (defvar efs/default-variable-font-size 90) ; 90 ; 180
-       (set-face-attribute 'default nil :font "Fira Code Retina" :height efs/default-font-size)
-       ;; Set the fixed pitch face
-       (set-face-attribute 'fixed-pitch nil :font "Fira Code Retina" :height efs/default-font-size)
-       ;; Set the variable pitch face
-       (set-face-attribute 'variable-pitch nil :font "Cantarell" :height efs/default-variable-font-size :weight 'regular)))) ; end of when nil
 
  (defvar *my-fonts*
 
@@ -317,19 +263,7 @@ In each list, the preferred font comes first; absent fonts are skipped."
      (unless (my-init--font-exists-p font-name)
        (my-init--warning "all-the-icons font is not available: %s" font-name))))
 
- ;; redundant:
- (when nil
-   (use-package all-the-icons
-     :hook (dired-mode . all-the-icons-dired-mode)
-     ;; :commands (dired)
-     ;; :after (dired)
-     :config
-     (my-init--message-package-loaded "all-the-icons")))
  ;; to display all icons: (all-the-icons-insert-icons-for 'fileicon)
-
- (when nil
-   (push '("\\.pbix$" all-the-icons-octicon "graph" :v-adjust 0.0 :face all-the-icons-dblue) all-the-icons-icon-alist)
-   (push '("\\.xls[xm]?$"   all-the-icons-fileicon "excel" :face all-the-icons-blue) all-the-icons-icon-alist))
 
  ;; PowerLanguage (TradeStation) — trading chart icon
  (with-eval-after-load 'all-the-icons
@@ -447,16 +381,6 @@ In each list, the preferred font comes first; absent fonts are skipped."
  t
  "Tabs"
 
- ;; eyebrowse
- (when nil
-   (use-package eyebrowse ; allows having several working environments
-     ;; requires dash-2.7.0, emacs-24.3.1
-     :config
-     (my-init--message-package-loaded "eyebrowse")
-     (eyebrowse-mode t)))
- ;; Eyebrowse to have several working environments (C-c C-w 2 etc...)
- ;; Eyebrowse shall be loaded at the end since to interference with org-mode bindings
-
  (defun my/swap-windows-in-frame ()
    "Swap the selected window with the next window of the same frame.
 Plain `window-swap-states' takes the next window among all visible
@@ -506,12 +430,7 @@ window of the other frame."
 
  ;; Update buffers when files change on disk:
  (global-auto-revert-mode 1)
-
- ;; Better scrolling:
- (when nil
-   (setq scroll-conservatively 101)     ; Don't jump around
-   (setq mouse-wheel-scroll-amount '(1 ((shift) . 1)))
-   (setq mouse-wheel-progressive-speed nil))) ; end of init section
+ ) ; end of init section
 
 
 ;;; ===
@@ -530,10 +449,6 @@ window of the other frame."
  (setq x-stretch-cursor t)
  ;; make cursor the width of the character it is under,
  ;; i.e. full width of a TAB
-
- ;; to avoid blinking cursor:
- (when nil
-   (blink-cursor-mode -1))
 
  ;; cursor color:
  ;; (set-cursor-color "#7FFF00") ; green (chartreuse)
@@ -787,8 +702,7 @@ M-x keycast-mode-line-mode: show current key and its meaning in the mode line
    (unless (null custom-enabled-themes)
      (my/disable-all-themes))
    (when (my-init--light-background-p)
-     (invert-face 'default))
-   (when nil (set-frame-font "Courier New 10" nil t)))
+     (invert-face 'default)))
  (push '("_Raw dark" #'my/raw-dark-theme "dark") *my-themes*)
 
  ;; === Raw light theme
@@ -799,8 +713,7 @@ M-x keycast-mode-line-mode: show current key and its meaning in the mode line
    (unless (null custom-enabled-themes)
      (my/disable-all-themes))
    (when (my-init--dark-background-p)
-     (invert-face 'default))
-   (when nil (set-frame-font "Courier New 10" nil t)))
+     (invert-face 'default)))
  (push '("_Raw light" #'my/raw-light-theme "light") *my-themes*)
 
  ;; === Shades of purple theme
@@ -808,12 +721,6 @@ M-x keycast-mode-line-mode: show current key and its meaning in the mode line
  (use-package shades-of-purple-theme
    :defer t
    :config (my-init--message-package-loaded "shades-of-purple-theme"))
- (when nil
-   (custom-theme-set-faces
-    'shades-of-purple
-    '(org-block ((t (:foreground "#B362FF"))))))
- ;; #494685 dark violet
- ;; #B362FF light violet
  (push '("Shades of purple" (lambda () (load-theme 'shades-of-purple t)) "dark") *my-themes*)
  (defun my/load-shade-of-purple-customized ()
    (load-theme 'shades-of-purple t)
@@ -823,13 +730,6 @@ M-x keycast-mode-line-mode: show current key and its meaning in the mode line
                ;; (1) org-mode level 1 headers:
                (custom-set-faces
                 '(org-level-1 ((t (:foreground "violet" :height 1.25 :weight bold)))))
-               ;; possible alternative:
-               (when nil
-                 (set-face-attribute 'org-level-1 nil
-                                     :foreground "violet"
-                                     :height 1.25
-                                     :weight 'bold))
-
 
                ;; (2) org-mode quote blocks
                (setq org-fontify-quote-and-verse-blocks t)
