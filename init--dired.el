@@ -91,9 +91,41 @@ A buffer without file is left open, since its content would be lost."
    (let ((file-name (or buffer-file-name
                         (user-error "This buffer has no file: it is left open"))))
      (kill-buffer)
-     (dired (file-name-directory file-name))))
+     (dired (file-name-directory file-name))
+     (dired-goto-file (expand-file-name file-name))))
 
  (global-set-key (kbd "C-x C-h") #'my/kill-buffer-and-dired-jump)
+
+ ;; When a new file is created by saving a buffer, show it in the dired buffers
+ ;; already open on its directory (otherwise, `g' is necessary)
+
+ (defvar-local my-init--file-being-created-p nil
+   "Non-nil when the file of this buffer does not exist yet, just before saving.")
+
+ (defun my-init--note-if-file-is-created ()
+   "Before saving, note whether the file is going to be created."
+   (setq my-init--file-being-created-p
+         (and buffer-file-name
+              (not (file-remote-p buffer-file-name))
+              (not (file-exists-p buffer-file-name)))))
+
+ (defun my-init--refresh-dired-if-file-is-created ()
+   "After saving a new file, refresh the dired buffers listing its directory.
+Marks and cursor are kept.  Buffers being edited (wdired) and lists of
+results are left as they are."
+   (when my-init--file-being-created-p
+     (setq my-init--file-being-created-p nil)
+     (let ((directory (file-name-directory (expand-file-name buffer-file-name))))
+       (dolist (buffer (buffer-list))
+         (with-current-buffer buffer
+           (when (and (eq major-mode 'dired-mode)
+                      (stringp dired-directory)
+                      (not (file-remote-p dired-directory))
+                      (file-equal-p directory dired-directory))
+             (revert-buffer)))))))
+
+ (add-hook 'before-save-hook #'my-init--note-if-file-is-created)
+ (add-hook 'after-save-hook #'my-init--refresh-dired-if-file-is-created)
 
  ;; === (5) Dired ranger (for copy/paste ring)
 
