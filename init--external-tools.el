@@ -654,16 +654,20 @@ With CHOOSE-PRINTER non-nil, choose the printer.  See `my/print-buffer'."
    (my-init--warning "!! *tesseract.exe* is nil or does not exist: %s" *tesseract-exe*))
 
  (defun my-init--insert-tesseract-text (image-file)
-   "Insert at point the text read in IMAGE-FILE by Tesseract; point stays before it."
+   "Insert at point the text read in IMAGE-FILE by Tesseract; point stays before it.
+Tesseract's own messages are only shown if it fails."
    (let* ((output-base (make-temp-file (concat *temp-directory* "ocr-output-")))
           (output-file (concat output-base ".txt")) ; Tesseract adds the extension
           (cmd (format "\"%s\" --tessdata-dir \"%s\" \"%s\" \"%s\" -l fra" *tesseract-exe* *tesseract-tessdata-dir* image-file output-base)))
      (unwind-protect
-         (progn
-           (call-process-shell-command cmd nil t)
+         (let ((messages (shell-command-to-string cmd)))
            (unless (file-exists-p output-file)
-             (error "OCR output file does not exist: %s" output-file))
-           (insert-file-contents output-file))
+             (error "OCR output file does not exist: %s ; Tesseract says: %s" output-file (string-trim messages)))
+           (save-excursion
+             (insert (with-temp-buffer
+                       (insert-file-contents output-file)
+                       ;; Tesseract ends each page with a form feed (^L):
+                       (string-replace "\f" "" (buffer-string))))))
        (dolist (file (list output-base output-file))
          (when (file-exists-p file) (delete-file file))))))
 
