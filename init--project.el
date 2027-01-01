@@ -310,13 +310,16 @@ FILETAGS:
 - [l]: my/list-all-filetags-in-project
 
 Grep :
-- with ag: C-c p s a [then C-c to to show in another window]
+- with ripgrep: [s] or C-c p s r, in the whole project, updated as you type
+                C-c C-o to keep the list in another window
+                space between two words = anything in between
+                add  -- -g*.org  to search only in org files
+                M-x projectile-ripgrep [does not seem to work]
+                in one directory only: [r] in dired hydra
+- with ag: C-c p s a [then C-c C-o to show in another window]
            M-x projectile-ag (show in another window)
            a[g] / grep in projectile project (pb encoding ?)
-- with ripgrep: C-c p s r [then C-c o to show in another window]
-                M-x projectile-ripgrep [does not seem to work]
 - projectile-[p]t (M-x projectile-pt) (Windows only)
-- my projectile [s]earch (pb accents)
 - [x]ah / grep in projectile project
 - C-c p s g  (grep)
 - C-c p s s  (projectile-search)
@@ -329,7 +332,7 @@ Search & replace:
    ("p" (if *my-init--windows-p*
             (call-interactively #'projectile-pt)
           (user-error "projectile-pt is only available on Windows")))
-   ("s" #'my/projectile-search)
+   ("s" #'counsel-projectile-rg)
    ("t" #'my/find-file-with-given-filetag)
    ("x" #'xah-grep-in-projectile-project)) ; end of hydra
 
@@ -412,36 +415,6 @@ COMMAND is the name of the calling command, for display."
  t
  "Grep"
 
- ;; my projectile search:
-
- (defun my/projectile-search (&optional arg)
-   "Search a regexp in the files of the project, one match after the other.
-With prefix argument ARG, ask for the directory to search in."
-   (interactive "P")
-   (let* ((directory (if arg
-                         (file-name-as-directory
-                          (read-directory-name "Search in directory: "))
-                       (projectile-acquire-root)))
-          (regexp (read-string "Regexp: "))
-          (files (projectile-files-with-string regexp directory))
-          (case-fold 'default)
-          (count 0))
-     (fileloop-initialize
-      files
-      (lambda ()
-        (let ((case-fold-search (fileloop--case-fold regexp case-fold)))
-          (re-search-forward regexp nil t)))
-      (lambda ()
-        (let ((case-fold-search (fileloop--case-fold regexp case-fold)))
-          ;; (re-search-forward regexp nil t)
-          (setq count (+ count 1))
-          (when (string= "" (read-string (format "%s already found - go to next? (enter) " count)))
-            (fileloop-continue)
-            ))))
-     (fileloop-continue))) ; end of defun
- ;; lexical needed?
- ;; problem with accents in path?
- 
  ;; projectile-pt (platinum):
 
  (when *my-init--windows-p*

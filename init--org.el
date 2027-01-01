@@ -891,11 +891,13 @@ Copy from org to clipboard, under following format:
 Paste into org-mode from clipboard under following format:
    [3] from Word / Teams / HTML into org (Windows: CF_HTML, Linux: xclip)
    [4] from markdown into org
+   [5] raw HTML, with visible tags (M-x my/paste-clipboard-as-raw-html)
 "
    ("1" #'my/org-copy-region-ready-to-be-pasted-into-Word-Teams-Thunderbird-Gmail)
    ("2" #'my/org-region-to-markdown-clipboard)
    ("3" #'my/org-paste-from-Teams-Word-as-org)
    ("4" #'my/paste-markdown-as-org)
+   ("5" #'my/paste-clipboard-as-raw-html)
    ) ; end of hydra
  
  ) ; end of init section

@@ -185,6 +185,8 @@ C-c C-a (csv-align-fields)        aligns fields into columns and C-c C-u (csv-un
 C-c C-t (csv-transpose)           interchanges rows and columns.
 
 C-c C-M-a align only visible part
+
+The separator of each file is guessed; if it is wrong: M-x csv-set-separator
 (end)"
    ;; ("e" #'a-function)
    ) ; end of hydra

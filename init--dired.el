@@ -980,12 +980,24 @@ C-c C-m      execute main
 
  (autoload 'gnus-dired-attach "gnus-dired" "Attach dired's marked files to a mail composition." t)
 
+ (defun my/rg-in-current-dired-directory ()
+   "Search a regexp with ripgrep in current dired directory and its sub-directories.
+The directory does not need to be a project.  Hidden files, and files
+ignored by git, are skipped."
+   (interactive)
+   (unless (derived-mode-p 'dired-mode)
+     (error "Not in dired-mode."))
+   (unless (executable-find "rg")
+     (error "ripgrep (rg) not found"))
+   (counsel-rg nil default-directory nil
+               (format "rg in %s: " (abbreviate-file-name default-directory))))
+
  (defhydra hydra-dired (:exit t :hint nil)
    "
 ^Dired hydra:
 ^------------
 handy : ~ | C-s to search | Windows drives: C: then ^ | copy path to clipboard: M-< then w
-C-x C-n to create file without ivy | C-x C-q and C-c C-c to edit dired buffer
+C-x C-n to create file without ivy (if left empty, C-x k asks whether to create it) | C-x C-q and C-c C-c to edit dired buffer
 M-w, C-w and C-y to copy/paste files (dired-ranger)
 i to include content of subdirectory (C-u k to remove display) | o to open file or subdirectory in other window
 [c]: copy file here (M-x my/copy-file-here)
@@ -1001,10 +1013,12 @@ Open with:
 
 Find: my/find1 (native, buffer), my/[f]ind2 (projectile), my/find3 (projectile, buffer)
 Grep:
+   [r]g / grep in current dired directory (project or not), updated as you type
+        C-c C-o to keep the list | space between two words = anything in between | add  -- -g*.org  to search only in org files
    [x]ah / grep in current dired directory
    a[g] / grep in current dired directory (pb encoding)
    [p]t / grep in current dired directory
-   see also project tools
+   in the whole project: project hydra (C-c p h), then [s]
 Filetags --> see project hydra
 
 Copy last modification date to clipboard: M-x my/copy-file-last-modification-date-to-clipboard
@@ -1032,6 +1046,7 @@ Project: C-c C-l clean/load | C-c C-m make/main | C-c C-r run/restart | C-c C-t 
    ("n" #'my/dired-show-file-head-tail)
    ("p" #'my/pt-grep-in-current-dired-directory)
    ("P" #'my/create-new-powerpoint-file)
+   ("r" #'my/rg-in-current-dired-directory)
    ("s" #'my/open-with-Sumatra)
    ("u" #'my/unzip)
    ("w" #'my/open-current-dired-directory-in-file-manager)

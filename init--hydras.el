@@ -26,11 +26,11 @@ Window: C-x + to equalize windows | C-x - to swap
 Tabs: C-x t 2 for new tab | M-x tab-bar-rename-tab | C-x t RET to switch | C-x t 0 to close
 Buffers: [f]: (from) open dired buffer corresponding to Windows path copied to clipboard
          C-x 3 | C-x o                      C-l to center buffer
-         C-x C-j: dired-jump (dired-x) | C-x C-h: kill buffer and dired jump
+         C-x C-j: dired-jump (dired-x) | C-x C-h: kill buffer and dired jump, cursor on the file
          C-x LEFT et C-x RIGHT to cycle among buffers
          C-h e displays *Messages* buffer      |||   C-x C-b then d and x to close some
          my/kill-all-buffers-except-stars
-Find and grep --> dired hydra or Project hydra
+Find and grep --> dired hydra (current directory: [r]) or Project hydra (C-c p h, whole project: [s] or C-c p s r)
 Mini-buffer : C-q C-j to go to a new line | ivy : C-M-j to force
 Print: [o]: print buffer (or region) on default printer, rendered (org, md) | [O]: same as raw text | C-u o/O: choose printer or PDF preview
 Text: [k]: show kill ring (xah-show-kill-ring) | To search and insert Unicode: C-x 8 RET or M-x counsel-unicode-char
