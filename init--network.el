@@ -348,7 +348,7 @@ and avoids TRAMP's inability to resolve SSH aliases through GVFS."
      (cond
       ((not *my-init--windows-p*)
        (unless *my-init--ftp-1-wsl-mount*
-         (user-error "`*my-init--ftp-1-wsl-mount*' is not set (check personal--directories-and-files-and-constants.el).  Example: (setq *my-init--ftp-1-wsl-mount* \"~/mnt/ovh\")"))
+         (user-error "`*my-init--ftp-1-wsl-mount*' is not set (check personal--directories-and-files-and-constants.el).  Example: (setq *my-init--ftp-1-wsl-mount* \"~/mnt/my-hosting\")"))
        (unless (my-init--ftp-1-wsl-mount-active-p)
          (my-init--ftp-1-wsl-sshfs-mount))
        (dired (expand-file-name *my-init--ftp-1-wsl-mount*)))

@@ -699,7 +699,7 @@ TRAMP `/sftp:', avoiding the tramp-gvfs/GVFS/D-Bus dependency chain
 Mount manually in a WSL shell (after `sudo apt install sshfs'):
   sshfs <alias>: <mount-point>
 Set in personal--directories-and-files-and-constants.el, e.g.
-  (setq *my-init--ftp-1-wsl-mount* \"~/mnt/ovh\")")
+  (setq *my-init--ftp-1-wsl-mount* \"~/mnt/my-hosting\")")
 
  ;; Remote / SSHFS-Win (shared Windows plumbing)
  (defvar *my-init--sshfs-win-manager-exe* nil
