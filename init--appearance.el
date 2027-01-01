@@ -412,6 +412,10 @@ window of the other frame."
                      (string-prefix-p "  *" (buffer-name buff)))))
           (buffer-list))))
 
+ ;; Undo changes of window layout, frame by frame:
+ ;; C-c LEFT = previous layout, C-c RIGHT = back to the latest one
+ (winner-mode 1)
+
  ;; Save cursor position in files:
  (save-place-mode 1)
 

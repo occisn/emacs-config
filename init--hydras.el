@@ -22,7 +22,7 @@ Go: [d]: open downloads directory           | [e]: open en-cours (on-going) dire
 Speedbar: M-x speedbar (b/f = buffers/files, U to go up, SPC)
 Recent files : C-x C-r | recent directories : C-u C-x C-r | frequent files with function keys
 Frame: C-x 5 c to clone current frame in another | C-x 5 2 or 'M-x make-frame' for new frame | C-x 5 0 to close frame
-Window: C-x + to equalize windows | C-x - to swap
+Window: C-x + to equalize windows | C-x - to swap | C-c LEFT: previous layout (again to go further back), C-c RIGHT: latest one
 Tabs: C-x t 2 for new tab | M-x tab-bar-rename-tab | C-x t RET to switch | C-x t 0 to close
 Buffers: [f]: (from) open dired buffer corresponding to Windows path copied to clipboard
          C-x 3 | C-x o                      C-l to center buffer
