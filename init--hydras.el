@@ -38,10 +38,11 @@ Text: [k]: show kill ring (xah-show-kill-ring) | To search and insert Unicode: C
       C-c C-SPACE ace jump         | M-< ou M-> [shift] to go to beginning/end of buffer
       search in file: C-s or M-x occur [ C-u C-s for native search ] ||| M-x replace-regexp (example: ^abc.*$)
       get rid of strange highlighting: Alt-'mouse left clic' | problem read-only : M-x read-only-mode
-Repeat command: M-x M-p | C-x z | C-x M-:     History of commands: C-h l
+Repeat: M-x M-p RET: last M-x command (M-p again to go further back) | C-x z: last command, even launched by a key (then z, z...)
+        C-x M-:: last command which asked something, with its answers     History of commands: C-h l
 Macros : F3 and F4 | M-x kmacro-name-last-macro gives a name to the last defined macro | M-x insert-kbd-macro inserts its definition at point
          repeat macro until error (M-0 C-x e) = my/repeat-macro-until-error | register store C-x C-k x r (kmacro-to-register) | call C-x r j r
-Packages: [p]: list packages | M-x package-install | C-x M-: repeat last M-x
+Packages: [p]: list packages | M-x package-install
 Tests: ERT [t]ests associated with init files (my/launch-tests)
 Other hydras: [A]ppearance, [F]onts, [T]hemes, [H]elp & documentation, [M]ode-dependent (C-c d), [P]roject (C-c p h), [W]indows or Linux (C-c w), [I]=professional, [S]hells
 Undo : C-j to cut undo chain?
