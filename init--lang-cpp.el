@@ -30,7 +30,7 @@
  
  ;; === switch/toggle among source, header and test files
 
- ;; see above (C)
+ ;; see init--lang-c.el
 
  ;; === jump to main
 
@@ -88,7 +88,7 @@
  
  ;; === clangd
 
- ;; path to clangd: see above (C)
+ ;; path to clangd: see init--lang-c.el
 
  ;; === treesitter installation
 
@@ -154,7 +154,7 @@
  (add-hook 'c++-ts-mode-hook 'hs-minor-mode)
  (add-hook 'c++-mode-hook 'hs-minor-mode)
 
- ;; settings and keys: see above (C)
+ ;; settings and keys: see init--lang-c.el
 
  ;; === alternative: ts-fold (not available with use-package)
 

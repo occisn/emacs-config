@@ -21,7 +21,7 @@
  (dolist (mode '(python-mode-hook python-ts-mode-hook))
    (add-hook mode (lambda () (display-line-numbers-mode 1))))
 
- ;; Babel: advice moved to init.el (deferred loading section)
+ ;; Babel: see `*my-init--org-babel-languages*' in init--org.el
 
  ;; \/\/ or choose 'main' Python
  (if *my-init--windows-p*

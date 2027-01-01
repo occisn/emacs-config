@@ -50,7 +50,7 @@ Instead, a message tells when that prompt would have been shown."
    ;; hide details by default:
    (add-hook 'dired-mode-hook 'dired-hide-details-mode))
 
- ;; === (2) Dired+ (for color and reuse?) ; color --> see next file 25
+ ;; === (2) Dired+ (for color and reuse?) ; color --> see init--dired-colors.el
 
  ;; In dired+ code, I have desactivated two hooks related to
  ;; colors, in order 'diredfl' to work (see below).
@@ -155,10 +155,8 @@ results are left as they are."
 
  ;; === (6) Editable dired
 
- ;; Modify the code of wdired.el = comment (;) the line containing 'dired-filetype-setup' and compile again
- ;; Otherwise wdired will complain that 'dired-filetype-setup' function is not defined
- ;; The two lines above are an old note. Still valid?
- 
+ ;; C-x C-q to edit file names, C-c C-c to validate (wdired)
+
  ;; === (7) Peep dired
 
  ;; void

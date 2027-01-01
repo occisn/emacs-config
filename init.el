@@ -14,7 +14,7 @@
 
 ;;; Some below functions have tests associated with them.
 ;;; In order to test everything: M-x my/launch-tests
-;;; See 'tests' below
+;;; See init--tests.el
 
 
 ;;; ===
@@ -36,8 +36,8 @@
 ;;; ===
 ;;; === Fonts and themes
 
-;;; Font: see 'The font which is chosen' below
-;;; Theme: see 'The theme which is chosen' below
+;;; Font: see 'The font which is chosen' in init--appearance.el
+;;; Theme: see 'The theme which is chosen' in init--appearance.el
 
 ;;; ===
 ;;; === How to spot mistakes?

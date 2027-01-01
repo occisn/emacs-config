@@ -23,7 +23,7 @@
              (and *my-init--linux-p* *Rterm-executable* (executable-find *Rterm-executable*)))
    (my-init--warning "!! *Rterm-executable* is nil or does not exist: %s" *Rterm-executable*))
 
- ;; Babel: advice moved to init.el (deferred loading section)
+ ;; Babel: see `*my-init--org-babel-languages*' in init--org.el
 
  ;; Babl complement:
  (setq org-babel-R-command (format "\"%s\" --slave --no-save" *R-executable* ))

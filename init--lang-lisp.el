@@ -76,7 +76,6 @@
          (w32-shell-execute "open" cmd)
        (start-process "common-lisp" nil *common-lisp-program*))
      (message "External Common Lisp opened.")))
- ;; available in hydra      
 
  (defun my/start-common-lisp-as-buffer ()
    "Starts Common Lisp within a buffer"

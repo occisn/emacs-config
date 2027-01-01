@@ -12,7 +12,7 @@
  (dolist (mode '(latex-mode-hook LaTeX-mode-hook plain-tex-mode-hook))
    (add-hook mode (lambda () (display-line-numbers-mode 1))))
 
- ;; Sumatra: see above
+ ;; Sumatra: see init--documents.el
 
  (if *my-init--windows-p*
      ;; Windows: MiKTeX portable
@@ -88,7 +88,7 @@
    (occur "^% \\*\\*\\*")
    (other-window 1))
 
- ;; babel: advice moved to init.el (deferred loading section)
+ ;; Babel: see `*my-init--org-babel-languages*' in init--org.el
 
  (setq org-latex-pdf-process
        '("pdflatex -interaction nonstopmode -output-directory %o %f"))

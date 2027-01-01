@@ -43,7 +43,7 @@
    ;;   (append '(("\\.\\(gp\\|gnuplot\\)$" . gnuplot-mode)) auto-mode-alist))
    )
 
- ;; babel: advice moved to init.el (deferred loading section)
+ ;; Babel: see `*my-init--org-babel-languages*' in init--org.el
 
  ;; ... and Gnuplot package shall be installed
  ;; inspiration: https://emacs.stackexchange.com/questions/59517/org-plot-with-gnuplot-searching-for-program-no-such-file-or-direcotry-aspell 

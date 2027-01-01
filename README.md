@@ -37,7 +37,7 @@ Some comments in the code have probably become outdated over time.
 
 **(9)** Cross-platform support: automatic detection of tools on Linux, platform-specific hydras for launching applications, and WSL-aware fallbacks.
 
-**(10)** The loading time is quite short: < 3 s on my (standard) laptop, despite the 14K+ lines of code. Loading of many packages is deferred.
+**(10)** The loading time is quite short: < 3 s on my (standard) laptop. Loading of many packages is deferred.
 
 **(11)** Just after startup, a dedicated buffer provides a summary of the initialization process, the time spent loading each package, and executing each section of the init files. In case of initialization slowdown, this makes analysis easier.
 
