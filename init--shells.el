@@ -211,6 +211,14 @@ and starting in the current buffer's directory (if any)."
             "chcp 65001 > $null; [Console]::OutputEncoding = [Text.Encoding]::UTF8")
          (my-init--hide-echo-in-current-buffer)))))
 
+ (defun my-init--check-shell-program (path variable label)
+   "Raise a clear error unless PATH, the value of VARIABLE, is an existing file.
+LABEL is the name of the program, for the error message."
+   (cond ((null path)
+          (user-error "%s: its path is not set (see %s)" label variable))
+         ((not (file-exists-p path))
+          (user-error "%s: file not found: %s (see %s)" label path variable))))
+
  ;; === msys2 bash (Windows only)
 
  (when *my-init--windows-p*
@@ -218,8 +226,7 @@ and starting in the current buffer's directory (if any)."
    "Open MSYS2 in a native window, within the directory of current buffer (if it is a dired or a file)."
    (interactive)
    (let ((msys2-shell-cmd (bound-and-true-p *msys2-shell-cmd*)))
-     (unless (file-exists-p msys2-shell-cmd)
-       (user-error "Could not find MSYS2 shell script at %s" msys2-shell-cmd))
+     (my-init--check-shell-program msys2-shell-cmd '*msys2-shell-cmd* "MSYS2")
      (if (my-init--buffer-with-directory-p)
          (let ((dir default-directory))
            (start-process "msys2" nil msys2-shell-cmd "-defterm" "-here" "-mingw64")
@@ -237,8 +244,7 @@ and starting in the current buffer's directory (if any)."
           (buffer-name (generate-new-buffer-name "*MSYS2*"))
           (coding-system-for-read 'utf-8)
           (coding-system-for-write 'utf-8))
-     (unless (file-exists-p msys2-shell-cmd)
-       (user-error "Could not find MSYS2 shell script at %s" msys2-shell-cmd))
+     (my-init--check-shell-program msys2-shell-cmd '*msys2-shell-cmd* "MSYS2")
      (let ((process-environment (cons "MSYSTEM=MSYS"
                                       (cons "CHERE_INVOKING=1"
                                             process-environment)))
@@ -278,6 +284,7 @@ and starting in the current buffer's directory (if any)."
  (defun my/open-git-bash-external ()
    "Open Git Bash in a native window, within the directory of current buffer (if it is a dired or a file)."
    (interactive)
+   (my-init--check-shell-program *git-bash-executable* '*git-bash-executable* "Git Bash")
    (if (my-init--buffer-with-directory-p)
        (progn
          (my-init--start-external "git-bash" "cmd.exe" "/C" 
@@ -292,8 +299,7 @@ and starting in the current buffer's directory (if any)."
    "Open Git Bash inside an Emacs buffer, using UTF-8 encoding
 and starting in the current buffer's directory (if any)."
    (interactive)
-   (unless (file-exists-p *git-bash-executable*)
-     (user-error "Could not find Git Bash executable (bash.exe)"))
+   (my-init--check-shell-program *git-bash-executable* '*git-bash-executable* "Git Bash")
    (let ((process-environment (cons "MSYS_NO_PATHCONV=1" process-environment)))
      ;; Use --login to load ~/.bashrc and -i for interactivity.
      ;; No `cd' is necessary: bash starts in the right directory.
