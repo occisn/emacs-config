@@ -548,6 +548,16 @@ up after `*my-init--clipboard-handover-timeout*' seconds. Never signals."
    ([remap describe-variable] . counsel-describe-variable)
    ([remap describe-key] . helpful-key))
 
+ ;; which-key: after an unfinished key sequence (C-x, C-c p...), show the
+ ;; possible next keys.  Built in since Emacs 30; installed from ELPA before.
+ (use-package which-key
+   :defer nil
+   :custom
+   (which-key-idle-delay 1.0) ; seconds before the list appears
+   :config
+   (which-key-mode 1)
+   (my-init--message-package-loaded "which-key"))
+
  (defhydra hydra-help (:exit t :hint nil) ;  :columns 1)
    "
 ^Help and documentation:
@@ -561,6 +571,7 @@ C-h l previous keystrokes
 C-h m describe major and minor modes
 C-h f describe function
 C-c C-h list of avaible commands, mode by mode
+C-x, C-c p... then wait 1 s: possible next keys (which-key) | C-h then n / p: next / previous page
 C-h C-a splash screen
 C-h r Emacs manual
 M-x emacs-index-search
