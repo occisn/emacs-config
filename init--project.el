@@ -17,19 +17,10 @@
    ;; projectile = project interaction library for Emacs 
    ;; requires emacs-24.3, pkg-info-0.4
    :defer nil
-   :bind-keymap ("C-c p" . projectile-command-map)
-   ;; :bind (:map projectile-mode-map
-   ;;             ;; ("s-p" . projectile-command-map)
-   ;;             ("C-c p" . projectile-command-map))
    ;; :requires ivy
    ;; :commands (projectile-dired my-init--counsel-projectile-switch-project-action-dired)
-   :init (setq projectile-keymap-prefix (kbd "C-c p"))
-   ;; should be in "init"
-   ;; see https://github.com/bbatsov/projectile/issues/1258
-   ;; :bind-keymap ("C-c p" . projectile-command-map)
    :config
    (my-init--message-package-loaded "projectile")
-   (projectile-mode +1)
    ;; (global-set-key (kbd "C-c p h") #'hydra-project/body)
    (bind-key "h" #'hydra-project/body projectile-command-map)
 
@@ -75,6 +66,7 @@ Index non-VCS projects with ripgrep (hybrid method) when rg is available."
        (funcall orig-fun project-root)))
    (advice-add 'projectile-project-files :around #'my-init--projectile-project-files-via-rg)
 
+   (define-key projectile-mode-map (kbd "C-c p") 'projectile-command-map)
    (projectile-mode 1)) ; end of use-package
 
  ) ; end of init section
@@ -92,8 +84,6 @@ Index non-VCS projects with ripgrep (hybrid method) when rg is available."
    :config
 
    (my-init--message-package-loaded "counsel-projectile")
-
-   (define-key projectile-mode-map (kbd "C-c p") 'projectile-command-map)
 
    (counsel-projectile-mode)
 
@@ -170,136 +160,91 @@ try again."
 
  ;; filetags
 
- (defun my-init--list-all-filetags-in-project ()
-   "Return the list of all filetags within project."
-   (interactive)
-   (message "Looking for all filetags used in current project...")
-   
-   (cl-labels ((string-suffix-p (suffix str &optional ignore-case)
-                 "Return t if STR finished by SUFFIX.
-Ignore case.
-(v1, available in occisn/elisp-utils GitHub repository)" 
-                 (let ((begin2 (- (length str) (length suffix)))
-                       (end2 (length str)))
-                   (when (< begin2 0) (setq begin2 0))
-                   (eq t (compare-strings suffix nil nil
-                                          str begin2 end2
-                                          ignore-case))))) ; end of labels definition
+ (defun my-init--filetags-of-current-buffer ()
+   "Return the list of tags of the first #+FILETAGS line, outside blocks.
+The text is read directly: `org-collect-keywords' needs a buffer in org-mode,
+which is slow to set up for hundreds of files."
+   (let ((case-fold-search t)
+         (tags nil))
+     (goto-char (point-min))
+     (while (and (null tags)
+                 (re-search-forward
+                  "^[ \t]*#\\+\\(?:begin_\\([^ \t\n]+\\)\\|filetags:[ \t]*\\(.*\\)\\)" nil t))
+       (let ((block (match-string 1)))
+         (if block
+             ;; skip the block, if it is closed:
+             (re-search-forward (concat "^[ \t]*#\\+end_" (regexp-quote block) "[ \t]*$") nil t)
+           (setq tags (split-string (match-string 2))))))
+     tags))
 
-     (if (and (eq projectile-require-project-root 'prompt)
-              (not (projectile-project-p)))
-         
-         (counsel-projectile-switch-project 'my-init--list-all-filetags-in-project)
-       
-       (let* ((project-files (projectile-current-project-files))
-              (org-files (cl-remove-if-not (lambda (file1) (string-suffix-p ".org" file1)) project-files))
-              (tags-list '()))
-         
-         (with-temp-buffer
+ (defun my-init--org-files-and-filetags-in-project ()
+   "Return an alist of the org files of current project having filetags.
+Each element is (FILE . LIST-OF-TAGS), where FILE is relative to project root."
+   (let ((org-files (cl-remove-if-not (lambda (file1) (string-suffix-p ".org" file1))
+                                      (projectile-current-project-files))))
+     (message "Looking for filetags within %s org files of current project..." (length org-files))
+     (with-temp-buffer
+       (cl-loop for file1 in org-files
+                for file11 = (projectile-expand-root file1)
+                for tags = (when (file-exists-p file11)
+                             (erase-buffer)
+                             (insert-file-contents file11)
+                             (my-init--filetags-of-current-buffer))
+                when tags
+                collect (cons file1 tags)))))
 
-           ;; byte-compile warning: value from call to ‘cl-remove-if-not’ is unused
-           (cl-remove-if-not (lambda (file1)
-                               (let ((file11 (projectile-expand-root file1)))
-                                 (when (file-exists-p file11)
-                                   (erase-buffer)
-                                   (insert-file-contents file11)
-                                   (let ((tags-string1 (cadar (org-collect-keywords '("FILETAGS")))))
-                                     (unless (null tags-string1)
-                                       (cl-loop for tag0 in (split-string tags-string1 " ")
-                                                do
-                                                (unless (member tag0 tags-list)
-                                                  (push tag0 tags-list)))))))) ; end of lambda
-                             org-files) ; end of cl-remove-if-not
-           ) ; end of with-temp-buffer
-         tags-list)))) ; end of defun
-
- (defun my-init--alist-of-all-filetags-in-project-with-number-of-occurrences ()
-   "Return an alist of all filetags within project, together with number of occurences."
-
-   (cl-labels ((string-suffix-p (suffix str &optional ignore-case)
-                 "Return t if STR finished by SUFFIX.
-Ignore case.
-(v1, available in occisn/elisp-utils GitHub repository)" 
-                 (let ((begin2 (- (length str) (length suffix)))
-                       (end2 (length str)))
-                   (when (< begin2 0) (setq begin2 0))
-                   (eq t (compare-strings suffix nil nil
-                                          str begin2 end2
-                                          ignore-case)))))
-     
-     (if (and (eq projectile-require-project-root 'prompt)
-              (not (projectile-project-p)))
-         
-         (counsel-projectile-switch-project 'my-init--alist-of-all-filetags-in-project-with-number-of-occurrences)
-       
-       (let* ((project-files (projectile-current-project-files))
-              (org-files (cl-remove-if-not (lambda (file1) (string-suffix-p ".org" file1)) project-files))
-              (tags-alist '()))
-         
-         (with-temp-buffer
-
-           ;; byte-compile warning: value from call to ‘cl-remove-if-not’ is unused
-           
-           (cl-remove-if-not (lambda (file1)
-                               (let ((file11 (projectile-expand-root file1)))
-                                 (when (file-exists-p file11)
-                                   (erase-buffer)
-                                   (insert-file-contents file11)
-                                   (let ((tags-string1 (cadar (org-collect-keywords '("FILETAGS")))))
-                                     (unless (null tags-string1)
-                                       (cl-loop for tag0 in (split-string tags-string1 " ")
-                                                do
-                                                (if (assoc tag0 tags-alist)
-                                                    (setf (cdr (assoc tag0 tags-alist))
-                                                          (+ 1 (cdr (assoc tag0 tags-alist))))
-                                                  (push (cons tag0 1) tags-alist)))))))) ; end of lambda
-                             org-files))
-
-         tags-alist)))) ; end of defun
+ (defun my-init--count-filetags (files-and-tags)
+   "Return an alist (TAG . NUMBER OF OCCURRENCES) from FILES-AND-TAGS.
+FILES-AND-TAGS comes from `my-init--org-files-and-filetags-in-project'."
+   (let ((tags-alist '()))
+     (cl-loop for (_file . tags) in files-and-tags
+              do (dolist (tag0 tags)
+                   (if (assoc tag0 tags-alist)
+                       (cl-incf (cdr (assoc tag0 tags-alist)))
+                     (push (cons tag0 1) tags-alist))))
+     tags-alist))
 
  (defun my/list-all-filetags-in-project ()
    "Open a new buffer, and list inside all filetags in current project."
    (interactive)
-   
-   (let ((tags-alist (my-init--alist-of-all-filetags-in-project-with-number-of-occurrences)))
-     
-     (switch-to-buffer (generate-new-buffer "*All tags in project*"))
-     (insert "All tags in project:")
-     (newline)
-     (insert "--------------------")
-     (newline)
-     (when (null tags-alist)
-       (insert "None.")
-       (newline))
-     (cl-loop for tag0 in tags-alist
-              do (progn (insert (car tag0) " (" (number-to-string (cdr tag0)) ")")
-                        (newline))))) ; end of defun
+   (if (and (eq projectile-require-project-root 'prompt)
+            (not (projectile-project-p)))
+
+       (counsel-projectile-switch-project 'my/list-all-filetags-in-project)
+
+     (let ((tags-alist (my-init--count-filetags (my-init--org-files-and-filetags-in-project))))
+       (switch-to-buffer (generate-new-buffer "*All tags in project*"))
+       (insert "All tags in project:")
+       (newline)
+       (insert "--------------------")
+       (newline)
+       (when (null tags-alist)
+         (insert "None.")
+         (newline))
+       (cl-loop for tag0 in tags-alist
+                do (progn (insert (car tag0) " (" (number-to-string (cdr tag0)) ")")
+                          (newline)))))) ; end of defun
 
  (defun my/find-file-with-given-filetag ()
    "Ask the user for (i) tag(s) with available project tags,
                     (ii) desired output : ivy or dired
-  and propose all org files contaning this/these tag(s) in its #+FILETAGS, 
+ and propose all org files contaning this/these tag(s) in its #+FILETAGS, 
     (i) either with ivy, in order the user to choose and open one,
     (ii) or as a dired buffer."
    (interactive)
-   (cl-labels ((string-suffix-p (suffix str &optional ignore-case)
-                 "Return t if STR finished by SUFFIX.
-Ignore case.
-(v1, available in occisn/elisp-utils GitHub repository)" 
-                 (let ((begin2 (- (length str) (length suffix)))
-                       (end2 (length str)))
-                   (when (< begin2 0) (setq begin2 0))
-                   (eq t (compare-strings suffix nil nil
-                                          str begin2 end2
-                                          ignore-case)))))
-     
-     (let ((tags-string "")
-           (output-type "")
-           (all-tags (my-init--list-all-filetags-in-project)))
+   (if (and (eq projectile-require-project-root 'prompt)
+            (not (projectile-project-p)))
+
+       (counsel-projectile-switch-project 'my/find-file-with-given-filetag)
+
+     (let* ((tags-string "")
+            (output-type "")
+            (files-and-tags (my-init--org-files-and-filetags-in-project))
+            (all-tags (mapcar #'car (my-init--count-filetags files-and-tags))))
 
        (when (null all-tags)
          (error "No filetag found in current project."))
-       
+
        (ivy-read "Filetag: " all-tags
                  :action (lambda (f) (setq tags-string f))
                  :require-match t)
@@ -307,70 +252,31 @@ Ignore case.
        (ivy-read "Output as: " '("dired" "ivy")
                  :action (lambda (f) (setq output-type f))
                  :require-match t)
-       
-       (if (and (eq projectile-require-project-root 'prompt)
-                (not (projectile-project-p)))
-           
-           (counsel-projectile-switch-project 'my/find-file-with-given-filetag)
-         
-         (let*  ((project-files (projectile-current-project-files))
-                 (org-files (cl-remove-if-not (lambda (file1) (string-suffix-p ".org" file1)) project-files)))
-           
-           (if (string= "" tags-string)
-               
-               ;; Case 1: no filetag is specified by user
-               ;; -- actually impossible --
-               
-               (ivy-read (projectile-prepend-project-name (format "Find file among %s org files of current project: " (length org-files))) 
-                         org-files
-                         :matcher #'counsel-projectile--find-file-matcher
-                         :require-match t
-                         :sort counsel-projectile-sort-files
-                         :action counsel-projectile-find-file-action
-                         :caller 'my/find-file-with-given-filetag)
-             
-             ;; Case 2: filetag(s) is/are specified by user
-             
-             (let* ((tags-list0 (split-string tags-string " "))
-                    (tags-string1 "")
-                    (matching-files 
-                     (progn
-                       (message "Searching files containing filetag(s) '%s' within %s org files of current project..." tags-string (length org-files))
-                       (with-temp-buffer
-                         (cl-remove-if-not
-                          (lambda (file1)
-                            (let ((file11 (projectile-expand-root file1)))
-                              (if (not (file-exists-p file11))
-                                  nil
-                                (progn
-                                  (erase-buffer)
-                                  (insert-file-contents file11)
-                                  (setq tags-string1 (cadar (org-collect-keywords '("FILETAGS"))))
-                                  (if (null tags-string1)
-                                      nil
-                                    (cl-loop for tag0 in tags-list0
-                                             always (member tag0 (split-string tags-string1 " ")))))))) ; lambda
-                          org-files)))))
-               
-               (if (null matching-files)
-                   
-                   (message "No file with filetag(s) '%s' found in project '%s'." tags-string (projectile-project-name))
-                 
-                 (cond ((equal output-type "ivy")
-                        (ivy-read (projectile-prepend-project-name (format "Find file containing filetags '%s': " tags-string)) 
-                                  matching-files
-                                  :matcher #'counsel-projectile--find-file-matcher
-                                  :require-match t
-                                  :sort counsel-projectile-sort-files
-                                  :action counsel-projectile-find-file-action
-                                  :caller 'my/find-file-with-given-filetag))
-                       
-                       ((equal output-type "dired")
-                        (dired (cons "Results"
-                                     (cl-loop for file0 in matching-files
-                                              collect (format "%s%s" (projectile-project-root) file0)))))
-                       
-                       (t (error "Output type not recognized: %s" output-type))))))))))) ; end of defun 
+
+       (let* ((tags-list0 (split-string tags-string " "))
+              (matching-files
+               (cl-loop for (file1 . tags) in files-and-tags
+                        when (cl-subsetp tags-list0 tags :test #'string=)
+                        collect file1)))
+
+         (cond ((null matching-files)
+                (message "No file with filetag(s) '%s' found in project '%s'." tags-string (projectile-project-name)))
+
+               ((equal output-type "ivy")
+                (ivy-read (projectile-prepend-project-name (format "Find file containing filetags '%s': " tags-string))
+                          matching-files
+                          :matcher #'counsel-projectile--find-file-matcher
+                          :require-match t
+                          :sort counsel-projectile-sort-files
+                          :action counsel-projectile-find-file-action
+                          :caller 'my/find-file-with-given-filetag))
+
+               ((equal output-type "dired")
+                (dired (cons "Results"
+                             (cl-loop for file0 in matching-files
+                                      collect (format "%s%s" (projectile-project-root) file0)))))
+
+               (t (error "Output type not recognized: %s" output-type))))))) ; end of defun
 
 
  ;; hydra:
@@ -443,48 +349,30 @@ Search & replace:
 
 ;;; === (2) in a directory, native
  
+ (defun my-init--dired-files-matching (regexp files command)
+   "Show in dired the FILES matching REGEXP, intertwined with their directories.
+FILES are absolute; any directory among them is ignored.
+COMMAND is the name of the calling command, for display."
+   (let ((matching-files
+          ;; name first: checking the disk is slow
+          (cl-remove-if-not (lambda (filename)
+                              (and (string-match-p regexp filename)
+                                   (not (file-directory-p filename))))
+                            files)))
+     (if (null matching-files)
+         (message "No file found (%s)." command)
+       (dired (cons (format "Results (%s):" command)
+                    (my--insert-directories-in-file-list matching-files))))))
+
  (defun my/find1 ()
    "Find in current dired directory with native Emacs tools, output as buffer."
    (interactive)
    (unless (derived-mode-p 'dired-mode)
      (error "Trying to perform a my/find1 when not in dired-mode."))
-   
-   (cl-labels ((insert-directories-in-file-list (files)
-                 "Take a list of files, and return the same list with directories intertwined.
-For instance :
-d1/a.org d1/b.org d2/c.org d3/d.org
--->
-d1/ d1/a.org d1/b.org d2/ d2/c.org d3/ d3/d.org
-(v1, available in occisn/elisp-utils GitHub repository)"
-                 
-                 (let ((current-dir "")
-                       (files-intertwined-with-directories nil))
-                   
-                   (cl-loop for filename in files
-                            for dir1 = (file-name-directory filename)
-                            do (progn
-                                 (unless (string= current-dir dir1)
-                                   (push dir1 files-intertwined-with-directories)
-                                   (setq current-dir dir1))
-                                 (push filename files-intertwined-with-directories)))
-                   (reverse files-intertwined-with-directories)))) ; end of labels definition
-     
-     (let ((regexp (read-string "Regex: " ""))
-           (root0 default-directory))
-       
-       (aprogn
-        ;; list of absolute files:
-        (directory-files-recursively root0 "" nil)
-        ;; matching files:
-        (cl-remove-if-not
-         (lambda (filename) (string-match regexp filename))
-         it)
-        ;; matching files intertwined with directories:
-        (insert-directories-in-file-list it)
-        ;; results:
-        (if (null it)
-            (message "No file found (my/find1).")
-          (dired (cons "Results (my/find1):" it))))))) ; end of defun
+   (my-init--dired-files-matching
+    (read-string "Regex: " "")
+    (directory-files-recursively default-directory "" nil)
+    "my/find1"))
 
 ;;; === (3) dans un répertoire avec projectile :
 
@@ -504,50 +392,13 @@ d1/ d1/a.org d1/b.org d2/ d2/c.org d3/ d3/d.org
  (defun my/find3 ()
    "Find in current dired directory with projectile, output as buffer."
    (interactive)
-   
    (unless (derived-mode-p 'dired-mode)
      (error "Trying to perform a my/find3 when not in dired-mode."))
-
-   (cl-labels ((insert-directories-in-file-list (files)
-                 "Take a list of files, and return the same list with directories intertwined.
-For instance :
-d1/a.org d1/b.org d2/c.org d3/d.org
--->
-d1/ d1/a.org d1/b.org d2/ d2/c.org d3/ d3/d.org
-(v1, available in occisn/elisp-utils GitHub repository)"
-                 
-                 (let ((current-dir "")
-                       (files-intertwined-with-directories nil))
-                   
-                   (cl-loop for filename in files
-                            for dir1 = (file-name-directory filename)
-                            do (progn
-                                 (unless (string= current-dir dir1)
-                                   (push dir1 files-intertwined-with-directories)
-                                   (setq current-dir dir1))
-                                 (push filename files-intertwined-with-directories)))
-                   (reverse files-intertwined-with-directories)))) ; end of labels definition
-     
-     (let ((regexp (read-string "Regex: " ""))
-           (root0 default-directory))
-       
-       (aprogn
-        ;; list of relative files and dirs:
-        (projectile-dir-files root0)
-        ;; list of absolute files and dirs:
-        (mapcar (lambda (filename) (concat root0 filename)) it)
-        ;; list of absolute files:
-        (cl-remove-if #'file-directory-p it)
-        ;; matching files:
-        (cl-remove-if-not
-         (lambda (filename) (string-match regexp filename))
-         it)
-        ;; matching files intertwined with directories:
-        (insert-directories-in-file-list it)
-        ;; results:
-        (if (null it)
-            (message "No file found (my/find3).")
-          (dired (cons "Results (my/find3):" it))))))) ; end of defun
+   (my-init--dired-files-matching
+    (read-string "Regex: " "")
+    (mapcar (lambda (filename) (concat default-directory filename))
+            (projectile-dir-files default-directory))
+    "my/find3"))
 
  ) ; end of init section
 
@@ -672,24 +523,24 @@ dangling symlinks and permission-denied files."
    (advice-add 'xah-find--ignore-dir-p :before-until
                #'my-init--xah-find-unreadable-p))
 
- (defun xah-grep-in-current-dired-directory ()
-   ""
-   (interactive)
-   (xah-find-text 
+ (defun my-init--xah-grep (directory)
+   "Ask for a string and a file pattern, and search DIRECTORY with xah-find."
+   (xah-find-text
     (read-string "Searched string: ")
-    default-directory
+    directory
     (read-string "Files: " "[.*]\\(c\\|el\\|lisp\\|md\\|org\\|py\\|sql\\|txt\\)$")
     nil t))
 
- (defun xah-grep-in-projectile-project ()
-   ""
+ (defun xah-grep-in-current-dired-directory ()
+   "Search a string in the files of current directory, with xah-find."
    (interactive)
-   (xah-find-text
-    (read-string "Searched string: ")
-    (projectile-acquire-root)
-    (read-string "Files: " "[.*]\\(c\\|el\\|lisp\\|md\\|org\\|py\\|sql\\|txt\\)$")
-    nil t))
- 
+   (my-init--xah-grep default-directory))
+
+ (defun xah-grep-in-projectile-project ()
+   "Search a string in the files of current project, with xah-find."
+   (interactive)
+   (my-init--xah-grep (projectile-acquire-root)))
+
  ;; (use-package xah-find
  ;;   :commands (xah-grep-in-projectile-project xah-grep-in-current-dired-directory) ; to defer
  ;;   :config

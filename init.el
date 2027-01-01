@@ -426,58 +426,65 @@ Requires 'f' package.
          (suspect-folders nil)
          (sorted-suspect-folders nil)
          (start-time (current-time)))
-     (cl-labels ((string-suffix-p (suffix str &optional ignore-case)
-                   "Return t if STR finished by SUFFIX.
-Ignore case.
-(v1, available in occisn/emacs-utils GitHub repository)
-Source: https://stackoverflow.com/questions/22403751/check-if-a-string-ends-with-a-suffix-in-emacs-lisp"
-                   (let ((begin2 (- (length str) (length suffix)))
-                         (end2 (length str)))
-                     (when (< begin2 0) (setq begin2 0))
-                     (eq t (compare-strings suffix nil nil
-                                            str begin2 end2
-                                            ignore-case)))))
-       (f-directories root
-                      (lambda (folder)
-                        (let ((zip-files-and-sizes nil)
-                              (sorted-zip-files-and-sizes nil)
-                              (biggest-zip-file-and-size nil))
-                          (f-files folder
-                                   (lambda (file)
-                                     (when (string-suffix-p ".zip" file)
-                                       (push (cons file (my--file-size-Mo file)) zip-files-and-sizes))
-                                     nil)
-                                   nil ; not recursive
-                                   )
-                          (unless (null zip-files-and-sizes)
-                            (setq sorted-zip-files-and-sizes (sort zip-files-and-sizes (lambda (a b) (> (cdr a) (cdr b)))))
-                            (setq biggest-zip-file-and-size (car sorted-zip-files-and-sizes))
-                            (if (cl-loop for suffix in already-OK-folders
-                                         always (not (string-suffix-p suffix folder)))
-                                (push (list folder (cdr biggest-zip-file-and-size) (car biggest-zip-file-and-size)) suspect-folders)
-                              (message "ZIP file in %s but skipped" folder)))) ; if
-                        nil)
-                      t)
-       (setq sorted-suspect-folders (sort suspect-folders (lambda (a b) (> (cadr a) (cadr b)))))
-       (switch-to-buffer results-buffer)
-       (newline)
-       (insert (format "In %.3f seconds...\n" (float-time (time-since start-time))))
-       (newline)
-       (cond ((> (length sorted-suspect-folders) 1)
-              (insert (format "%s directories found with ZIP file(s):\n\n" (length sorted-suspect-folders))))
-             ((= (length sorted-suspect-folders) 1)
-              (insert (format "1 directory found with ZIP file(s):\n\n")))
-             (t (insert (format "0 directory found with ZIP file(s).\n"))))
+     (f-directories root
+                    (lambda (folder)
+                      (let ((zip-files-and-sizes nil)
+                            (sorted-zip-files-and-sizes nil)
+                            (biggest-zip-file-and-size nil))
+                        (f-files folder
+                                 (lambda (file)
+                                   (when (string-suffix-p ".zip" file)
+                                     (push (cons file (my--file-size-Mo file)) zip-files-and-sizes))
+                                   nil)
+                                 nil ; not recursive
+                                 )
+                        (unless (null zip-files-and-sizes)
+                          (setq sorted-zip-files-and-sizes (sort zip-files-and-sizes (lambda (a b) (> (cdr a) (cdr b)))))
+                          (setq biggest-zip-file-and-size (car sorted-zip-files-and-sizes))
+                          (if (cl-loop for suffix in already-OK-folders
+                                       always (not (string-suffix-p suffix folder)))
+                              (push (list folder (cdr biggest-zip-file-and-size) (car biggest-zip-file-and-size)) suspect-folders)
+                            (message "ZIP file in %s but skipped" folder)))) ; if
+                      nil)
+                    t)
+     (setq sorted-suspect-folders (sort suspect-folders (lambda (a b) (> (cadr a) (cadr b)))))
+     (switch-to-buffer results-buffer)
+     (newline)
+     (insert (format "In %.3f seconds...\n" (float-time (time-since start-time))))
+     (newline)
+     (cond ((> (length sorted-suspect-folders) 1)
+            (insert (format "%s directories found with ZIP file(s):\n\n" (length sorted-suspect-folders))))
+           ((= (length sorted-suspect-folders) 1)
+            (insert (format "1 directory found with ZIP file(s):\n\n")))
+           (t (insert (format "0 directory found with ZIP file(s).\n"))))
 
-       (dolist (x sorted-suspect-folders)
-         (insert (format "%s Mo zip in %s" (cadr x) (car x)))
-         (newline)
-         (insert "      ")
-         (my--insert-dired-button (lambda (_button)
-                                    (dired (file-name-directory (caddr x)))
-                                    (dired-goto-file (caddr x))))
-         (insert (format " %s\n" (file-name-nondirectory (caddr x)))))
-       (goto-char (point-min)))))
+     (dolist (x sorted-suspect-folders)
+       (insert (format "%s Mo zip in %s" (cadr x) (car x)))
+       (newline)
+       (insert "      ")
+       (my--insert-dired-button (lambda (_button)
+                                  (dired (file-name-directory (caddr x)))
+                                  (dired-goto-file (caddr x))))
+       (insert (format " %s\n" (file-name-nondirectory (caddr x)))))
+     (goto-char (point-min))))
+
+ (defun my--insert-directories-in-file-list (files)
+   "Take a list of files, and return the same list with directories intertwined.
+For instance :
+d1/a.org d1/b.org d2/c.org d3/d.org
+-->
+d1/ d1/a.org d1/b.org d2/ d2/c.org d3/ d3/d.org
+(v1, available in occisn/elisp-utils GitHub repository)"
+   (let ((current-dir "")
+         (files-intertwined-with-directories nil))
+     (cl-loop for filename in files
+              for dir1 = (file-name-directory filename)
+              do (progn
+                   (unless (string= current-dir dir1)
+                     (push dir1 files-intertwined-with-directories)
+                     (setq current-dir dir1))
+                   (push filename files-intertwined-with-directories)))
+     (reverse files-intertwined-with-directories)))
 
  (cl-defun my/find-files-with-same-size-in-same-subdirectory (&optional (epsilon 0))
    "From current directory, and recursively, list files with same size in same subdirectory.
@@ -486,53 +493,36 @@ Presents the results as a dired buffer.
    (interactive)
    (unless (derived-mode-p 'dired-mode)
      (error "Trying to perform my/find-files-with-same-size-in-same-subdirectory when not in dired-mode."))
-   (cl-labels ((insert-directories-in-file-list (files)
-                 "Take a list of files, and return the same list with directories intertwined.
-For instance :
-d1/a.org d1/b.org d2/c.org d3/d.org
--->
-d1/ d1/a.org d1/b.org d2/ d2/c.org d3/ d3/d.org
-(v1, available in occisn/elisp-utils GitHub repository)"
-                 (let ((current-dir "")
-                       (files-intertwined-with-directories nil))
-                   (cl-loop for filename in files
-                            for dir1 = (file-name-directory filename)
-                            do (progn
-                                 (unless (string= current-dir dir1)
-                                   (push dir1 files-intertwined-with-directories)
-                                   (setq current-dir dir1))
-                                 (push filename files-intertwined-with-directories)))
-                   (reverse files-intertwined-with-directories)))) ; end of functions definition within cl-labels
-     (let ((start-time (current-time)))
-       (aprogn
-        ;; start with current dired directory:
-        default-directory
-        ;; obtain a list of all files and subdirectories, recursively:
-        (directory-files-recursively it "" t)
-        ;; only keep directories:
-        (cl-remove-if-not #'file-directory-p it)
-        ;; list all suspect files:
-        (cl-loop for directory in it append
-                 ;; for each directory...
-                 (aprogn
-                  ;; list of files and directories within subdirectory:
-                  (directory-files directory t "^\\([^.]\\|\\.[^.]\\|\\.\\..\\)")
-                  ;; remove directories:
-                  (cl-remove-if-not #'file-regular-p it)
-                  ;; sort by file size:
-                  (cl-sort it '< :key #'(lambda (file) (file-attribute-size (file-attributes file))))
-                  ;; list of suspects in current directory:
-                  (cl-loop for (file1 file2) on it by #'cdr while file2
-                           for size1 = (file-attribute-size (file-attributes file1))
-                           for size2 = (file-attribute-size (file-attributes file2))
-                           when (<= (abs (- size1 size2)) epsilon)
-                           append (list file1 file2))))
-        ;; intertwin directories within list of suspect files:
-        (insert-directories-in-file-list it)
-        ;; print nb of suspects and list under dired form:
-        (progn
-          (message "%s suspects found in %.3f seconds" (length it) (float-time (time-since start-time)))
-          (dired (cons "Results (same size within same subdirectory):" it))))))) ; end of defun
+   (let ((start-time (current-time)))
+     (aprogn
+      ;; start with current dired directory:
+      default-directory
+      ;; obtain a list of all files and subdirectories, recursively:
+      (directory-files-recursively it "" t)
+      ;; only keep directories:
+      (cl-remove-if-not #'file-directory-p it)
+      ;; list all suspect files:
+      (cl-loop for directory in it append
+               ;; for each directory...
+               (aprogn
+                ;; list of files and directories within subdirectory:
+                (directory-files directory t "^\\([^.]\\|\\.[^.]\\|\\.\\..\\)")
+                ;; remove directories:
+                (cl-remove-if-not #'file-regular-p it)
+                ;; sort by file size:
+                (cl-sort it '< :key #'(lambda (file) (file-attribute-size (file-attributes file))))
+                ;; list of suspects in current directory:
+                (cl-loop for (file1 file2) on it by #'cdr while file2
+                         for size1 = (file-attribute-size (file-attributes file1))
+                         for size2 = (file-attribute-size (file-attributes file2))
+                         when (<= (abs (- size1 size2)) epsilon)
+                         append (list file1 file2))))
+      ;; intertwin directories within list of suspect files:
+      (my--insert-directories-in-file-list it)
+      ;; print nb of suspects and list under dired form:
+      (progn
+        (message "%s suspects found in %.3f seconds" (length it) (float-time (time-since start-time)))
+        (dired (cons "Results (same size within same subdirectory):" it)))))) ; end of defun
 
  ) ; end of init section
 
