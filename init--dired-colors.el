@@ -547,155 +547,37 @@ column needs it (s/S, t/T), so case-insensitivity is put in the regexp."
 ;;; === Personal additions ===
 ;;; ==========================
 
-;;; word
-(unless *my-init--dired-colors-suffix-only*
-  (push
-   `(,dired-move-to-filename-regexp
-     (7 diredfl-date-time t t) ; Date/time, locale (western or eastern)
-     (2 diredfl-date-time t t) ; Date/time, ISO
-     (,(concat "\\(.+\\)\\(" (concat (my-init--dired-extensions-regexp my-init--word-extensions)
-                                     "\\)[*]?$"))
-      nil nil (0 my-init--word-face keep t)))
-   diredfl-font-lock-keywords-1
-   ))
-(push
- (list (concat "\\(" (concat (my-init--dired-extensions-regexp my-init--word-extensions) "\\)[*]?$"))
-       1 my-init--word-face t)
- diredfl-font-lock-keywords-1)
+;; For each file type: color the extension and, unless
+;; `*my-init--dired-colors-suffix-only*' is non-nil, the whole file name.
+;; Names of "old" files are always colored.  Rules are pushed: when several
+;; ones match, the last type of the list comes first.
 
-;;; excel
-(unless *my-init--dired-colors-suffix-only*
-  (push
-   `(,dired-move-to-filename-regexp
-     (7 diredfl-date-time t t) ; Date/time, locale (western or eastern)
-     (2 diredfl-date-time t t) ; Date/time, ISO
-     (,(concat "\\(.+\\)\\(" (concat (my-init--dired-extensions-regexp my-init--excel-extensions)
-                                     "\\)[*]?$"))
-      nil nil (0 my-init--excel-face keep t)))
-   diredfl-font-lock-keywords-1)) 
-(push
- (list (concat "\\(" (concat (my-init--dired-extensions-regexp my-init--excel-extensions) "\\)[*]?$"))
-       1 my-init--excel-face t)
- diredfl-font-lock-keywords-1)
+(defun my-init--dired-add-color-rules (extensions face color-names)
+  "Color files whose extension is in EXTENSIONS with FACE in dired.
+FACE is a symbol, the name of a variable holding the face.
+If COLOR-NAMES is non-nil, color the whole name and not only the extension."
+  (let ((suffix-regexp (concat "\\(" (my-init--dired-extensions-regexp extensions) "\\)[*]?$")))
+    (when color-names
+      (push
+       `(,dired-move-to-filename-regexp
+         (7 diredfl-date-time t t)      ; Date/time, locale (western or eastern)
+         (2 diredfl-date-time t t)      ; Date/time, ISO
+         (,(concat "\\(.+\\)" suffix-regexp)
+          nil nil (0 ,face keep t)))
+       diredfl-font-lock-keywords-1))
+    (push (list suffix-regexp 1 face t) diredfl-font-lock-keywords-1)))
 
-;;; powerpoint
-(unless *my-init--dired-colors-suffix-only*
-  (push
-   `(,dired-move-to-filename-regexp
-     (7 diredfl-date-time t t) ; Date/time, locale (western or eastern)
-     (2 diredfl-date-time t t) ; Date/time, ISO
-     (,(concat "\\(.+\\)\\(" (concat (my-init--dired-extensions-regexp my-init--powerpoint-extensions)
-                                     "\\)[*]?$"))
-      nil nil (0 my-init--powerpoint-face keep t)))
-   diredfl-font-lock-keywords-1))
-(push
- (list (concat "\\(" (concat (my-init--dired-extensions-regexp my-init--powerpoint-extensions) "\\)[*]?$"))
-       1 my-init--powerpoint-face t)
- diredfl-font-lock-keywords-1)
-
-;;; eml
-(unless *my-init--dired-colors-suffix-only*
-  (push
-   `(,dired-move-to-filename-regexp
-     (7 diredfl-date-time t t) ; Date/time, locale (western or eastern)
-     (2 diredfl-date-time t t) ; Date/time, ISO
-     (,(concat "\\(.+\\)\\(" (concat (my-init--dired-extensions-regexp my-init--eml-extensions)
-                                     "\\)[*]?$"))
-      nil nil (0 my-init--eml-face keep t)))
-   diredfl-font-lock-keywords-1))
-(push
- (list (concat "\\(" (concat (my-init--dired-extensions-regexp my-init--eml-extensions) "\\)[*]?$"))
-       1 my-init--eml-face t)
- diredfl-font-lock-keywords-1)
-
-;;; pdf
-(unless *my-init--dired-colors-suffix-only*
-  (push
-   `(,dired-move-to-filename-regexp
-     (7 diredfl-date-time t t) ; Date/time, locale (western or eastern)
-     (2 diredfl-date-time t t) ; Date/time, ISO
-     (,(concat "\\(.+\\)\\(" (concat (my-init--dired-extensions-regexp my-init--pdf-extensions)
-                                     "\\)[*]?$"))
-      nil nil (0 my-init--pdf-face keep t)))
-   diredfl-font-lock-keywords-1))
-(push
- (list (concat "\\(" (concat (my-init--dired-extensions-regexp my-init--pdf-extensions) "\\)[*]?$"))
-       1 my-init--pdf-face t)
- diredfl-font-lock-keywords-1)
-
-;;; exe
-(unless *my-init--dired-colors-suffix-only*
-  (push
-   `(,dired-move-to-filename-regexp
-     (7 diredfl-date-time t t) ; Date/time, locale (western or eastern)
-     (2 diredfl-date-time t t) ; Date/time, ISO
-     (,(concat "\\(.+\\)\\(" (concat (my-init--dired-extensions-regexp my-init--exe-extensions)
-                                     "\\)[*]?$"))
-      nil nil (0 my-init--exe-face keep t)))
-   diredfl-font-lock-keywords-1))
-(push
- (list (concat "\\(" (concat (my-init--dired-extensions-regexp my-init--exe-extensions) "\\)[*]?$"))
-       1 my-init--exe-face t)
- diredfl-font-lock-keywords-1)
-
-;;; org
-(unless *my-init--dired-colors-suffix-only*
-  (push
-   `(,dired-move-to-filename-regexp
-     (7 diredfl-date-time t t) ; Date/time, locale (western or eastern)
-     (2 diredfl-date-time t t) ; Date/time, ISO
-     (,(concat "\\(.+\\)\\(" (concat (my-init--dired-extensions-regexp my-init--org-extensions)
-                                     "\\)[*]?$"))
-      nil nil (0 my-init--org-face keep t)))
-   diredfl-font-lock-keywords-1))
-(push
- (list (concat "\\(" (concat (my-init--dired-extensions-regexp my-init--org-extensions) "\\)[*]?$"))
-       1 my-init--org-face t)
- diredfl-font-lock-keywords-1)
-
-;;; lisp
-(unless *my-init--dired-colors-suffix-only*
-  (push
-   `(,dired-move-to-filename-regexp
-     (7 diredfl-date-time t t) ; Date/time, locale (western or eastern)
-     (2 diredfl-date-time t t) ; Date/time, ISO
-     (,(concat "\\(.+\\)\\(" (concat (my-init--dired-extensions-regexp my-init--lisp-extensions)
-                                     "\\)[*]?$"))
-      nil nil (0 my-init--lisp-face keep t)))
-   diredfl-font-lock-keywords-1))
-(push
- (list (concat "\\(" (concat (my-init--dired-extensions-regexp my-init--lisp-extensions) "\\)[*]?$"))
-       1 my-init--lisp-face t)
- diredfl-font-lock-keywords-1)
-
-;;; image
-(unless *my-init--dired-colors-suffix-only*
-  (push
-   `(,dired-move-to-filename-regexp
-     (7 diredfl-date-time t t) ; Date/time, locale (western or eastern)
-     (2 diredfl-date-time t t) ; Date/time, ISO
-     (,(concat "\\(.+\\)\\(" (concat (my-init--dired-extensions-regexp my-init--image-extensions)
-                                     "\\)[*]?$"))
-      nil nil (0 my-init--image-face keep t)))
-   diredfl-font-lock-keywords-1))
-(push
- (list (concat "\\(" (concat (my-init--dired-extensions-regexp my-init--image-extensions) "\\)[*]?$"))
-       1 my-init--image-face t)
- diredfl-font-lock-keywords-1)
-
-;;; old
-(push
- `(,dired-move-to-filename-regexp
-   (7 diredfl-date-time t t) ; Date/time, locale (western or eastern)
-   (2 diredfl-date-time t t) ; Date/time, ISO
-   (,(concat "\\(.+\\)\\(" (concat (my-init--dired-extensions-regexp my-init--old-extensions)
-                                   "\\)[*]?$"))
-    nil nil (0 my-init--old-face keep t)))
- diredfl-font-lock-keywords-1)
-(push
- (list (concat "\\(" (concat (my-init--dired-extensions-regexp my-init--old-extensions) "\\)[*]?$"))
-       1 my-init--old-face t)
- diredfl-font-lock-keywords-1)
+(let ((color-names (not *my-init--dired-colors-suffix-only*)))
+  (my-init--dired-add-color-rules my-init--word-extensions 'my-init--word-face color-names)
+  (my-init--dired-add-color-rules my-init--excel-extensions 'my-init--excel-face color-names)
+  (my-init--dired-add-color-rules my-init--powerpoint-extensions 'my-init--powerpoint-face color-names)
+  (my-init--dired-add-color-rules my-init--eml-extensions 'my-init--eml-face color-names)
+  (my-init--dired-add-color-rules my-init--pdf-extensions 'my-init--pdf-face color-names)
+  (my-init--dired-add-color-rules my-init--exe-extensions 'my-init--exe-face color-names)
+  (my-init--dired-add-color-rules my-init--org-extensions 'my-init--org-face color-names)
+  (my-init--dired-add-color-rules my-init--lisp-extensions 'my-init--lisp-face color-names)
+  (my-init--dired-add-color-rules my-init--image-extensions 'my-init--image-face color-names)
+  (my-init--dired-add-color-rules my-init--old-extensions 'my-init--old-face t))
 
 
 ;;; ===

@@ -94,9 +94,6 @@
    ;; Always show compilation notes buffer
    (setq slime-compilation-finished-hook 'slime-maybe-show-compilation-log)
 
-   ;; Show compilation buffer even with no errors
-   (setq slime-display-compilation-output t)
-
    (setq slime-compilation-hints-level 'all)
 
    (setq slime-show-compilation-buffer t)
@@ -106,7 +103,7 @@
    ;; M-x slime-show-compilation-log to bring up the buffer
    ;; C-c M-c to list compiler notes
 
-   ;; Display compilation notes in the REPL window
+   ;; Display compilation notes in the REPL window, even with no errors
    (setq slime-display-compilation-output t))
 
  ;; Configure display-buffer to reuse REPL window for compilation notes
@@ -614,34 +611,30 @@ With Electric Indent Mode enabled, inserts a newline and indents
  ;; ===
  ;; === (EL) Byte-compilation (C-c C-b)
 
- (defun my/byte-compile-elisp ()
-   "Delete .elc and .eln files if they exist and byte-compile current elisp buffer."
-   (interactive)
-   (let* ((el-file (buffer-file-name))
-          (elc-file (concat el-file "c"))
-          (eln-file (concat el-file "n")))
-     
-     ;; Delete .elc file if it exists
-     (when (file-exists-p elc-file)
-       (delete-file elc-file)
-       (message "Deleted %s" elc-file))
-     
-     ;; Delete .eln file if it exists
-     (when (file-exists-p eln-file)
-       (delete-file eln-file)
-       (message "Deleted %s" eln-file))
-
-     ;; Clear *Compile-Log* buffer
-     (let ((buf (get-buffer "*Compile-Log*")))
-       (when buf
-         (with-current-buffer buf
+ (defun my-init--compile-elisp-buffer (label compile-function)
+   "Save the current Emacs Lisp buffer and compile its file.
+The .elc file, if any, is deleted first, and the compilation log is cleared.
+LABEL is displayed (\"Byte-compiling\" for instance); COMPILE-FUNCTION is
+called with the name of the file."
+   (let ((el-file (or (buffer-file-name)
+                      (user-error "This buffer has no file: save it before compiling"))))
+     (let ((elc-file (concat el-file "c")))
+       (when (file-exists-p elc-file)
+         (delete-file elc-file)
+         (message "Deleted %s" elc-file)))
+     (let ((log-buffer (get-buffer "*Compile-Log*")))
+       (when log-buffer
+         (with-current-buffer log-buffer
            (let ((inhibit-read-only t))
              (erase-buffer)))))
-     
-     ;; Compile
-     (message "Byte-compiling %s..." el-file)
+     (message "%s %s..." label el-file)
      (save-buffer)
-     (byte-compile-file el-file)))
+     (funcall compile-function el-file)))
+
+ (defun my/byte-compile-elisp ()
+   "Delete .elc file if it exists and byte-compile current elisp buffer."
+   (interactive)
+   (my-init--compile-elisp-buffer "Byte-compiling" #'byte-compile-file))
 
  ;; Bind it to C-c C-b only in emacs-lisp-mode
  (define-key emacs-lisp-mode-map (kbd "C-c C-b") 'my/byte-compile-elisp)
@@ -651,38 +644,11 @@ With Electric Indent Mode enabled, inserts a newline and indents
  ;; === (EL) native compilation
 
  (defun my/native-compile-elisp ()
-   "Delete .elc and .eln files if they exist and native-compile current elisp buffer."
+   "Delete .elc file if it exists and native-compile current elisp buffer."
    (interactive)
-
    (if (native-comp-available-p)
-       (let* ((el-file (buffer-file-name))
-              (elc-file (concat el-file "c"))
-              (eln-file (concat el-file "n")))
-         
-         ;; Delete .elc file if it exists
-         (when (file-exists-p elc-file)
-           (delete-file elc-file)
-           (message "Deleted %s" elc-file))
-         
-         ;; Delete .eln file if it exists
-         (when (file-exists-p eln-file)
-           (delete-file eln-file)
-           (message "Deleted %s" eln-file))
-
-         ;; Clear *Compile-Log* buffer
-         (let ((buf (get-buffer "*Compile-Log*")))
-           (when buf
-             (with-current-buffer buf
-               (let ((inhibit-read-only t))
-                 (erase-buffer)))))
-         
-         ;; Compile
-         (message "Native-compiling %s..." el-file)
-         (save-buffer)
-         (native-compile el-file)) ; end of 'then'
-     
+       (my-init--compile-elisp-buffer "Native-compiling" #'native-compile)
      (message "Native compilation not available.")))
-
 
  ;; Bind it to C-c C-n only in emacs-lisp-mode
  (define-key emacs-lisp-mode-map (kbd "C-c C-n") 'my/native-compile-elisp)
@@ -898,39 +864,35 @@ If the target test file does not exist, create it and report via a message."
  ;;         (message "Opening asd file")
  ;;         (find-file (concat directory "../" (car asd-files)))))))
 
+ (defun my-init--asd-files (start-dir)
+   "Return the .asd files of the nearest directory holding some, or nil.
+The search goes from START-DIR upwards.  Absolute names are returned,
+shortest first (so `foo.asd' comes before `foo-tests.asd')."
+   (let ((asd-dir (locate-dominating-file
+                   start-dir
+                   (lambda (dir)
+                     (and (file-directory-p dir)
+                          (directory-files dir nil "\\.asd\\'"))))))
+     (when asd-dir
+       (sort (directory-files (expand-file-name asd-dir) t "\\.asd\\'")
+             (lambda (a b) (< (length a) (length b)))))))
+
  (defun my/go-to-asd ()
-   "Find and open .asd file, searching current directory and upwards."
+   "Find and open .asd file, searching current directory and upwards.
+If there are several ones, open their directory, on the shortest name."
    (interactive)
-   (let* ((start-directory (file-name-directory (buffer-file-name)))
-          (directory (expand-file-name start-directory))
-          (asd-files nil)
-          (found-dir nil))
-     ;; Search upward until we find .asd files or reach root
-     (while (and (not asd-files) directory)
-       (setq asd-files (sort (directory-files directory nil "\\.asd$") #'string<))
-       (if asd-files
-           (setq found-dir directory)
-         ;; Move to parent directory
-         (let ((parent (file-name-directory (directory-file-name directory))))
-           ;; Stop if we've reached the root (parent equals current)
-           (if (string= parent directory)
-               (setq directory nil)
-             (setq directory parent)))))
-     
-     (when (null asd-files) 
-       (error "No .asd file found in current or parent directories"))
-     
-     (if (> (length asd-files) 1)
+   (let* ((asd-files (or (my-init--asd-files (file-name-directory (buffer-file-name)))
+                         (error "No .asd file found in current or parent directories")))
+          (asd-file (car asd-files))
+          (asd-dir (file-name-directory asd-file)))
+     (if (cdr asd-files)
          (progn
-           (let ((shortest-asd (car (sort (copy-sequence asd-files) 
-                                          (lambda (a b) (< (length a) (length b)))))))
-             (message "More than one .asd file in %s, jumping to directory" found-dir)
-             (dired found-dir)
-             (dired-goto-file (expand-file-name shortest-asd found-dir))))
-       (progn
-         (message "Opening asd file in %s" found-dir)
-         (find-file (expand-file-name (car asd-files) found-dir))))))
- 
+           (message "More than one .asd file in %s, jumping to directory" asd-dir)
+           (dired asd-dir)
+           (dired-goto-file asd-file))
+       (message "Opening asd file in %s" asd-dir)
+       (find-file asd-file))))
+
  (defun my/go-to-package ()
    "Open unique package file in the parent directory."
    (interactive)
@@ -1081,16 +1043,9 @@ Return the shortest .asd file's base name in that dir (so e.g. when a
 dir holds both `foo.asd' and `foo-tests.asd', `foo' wins), or nil.
 \(v1 as of 2026-04-23)"
    (when start-dir
-     (let ((asd-dir (locate-dominating-file
-                     start-dir
-                     (lambda (dir)
-                       (directory-files dir nil "\\.asd\\'")))))
-       (when asd-dir
-         (car
-          (sort
-           (mapcar #'file-name-base
-                   (directory-files asd-dir nil "\\.asd\\'"))
-           (lambda (a b) (< (length a) (length b)))))))))
+     (let ((asd-file (car (my-init--asd-files start-dir))))
+       (when asd-file
+         (file-name-base asd-file)))))
 
  ;; Alternative:
  (defun my/asdf-system-shortest-name ()
@@ -1227,9 +1182,9 @@ Return nil if none can be determined.
        (my/asdf-system-name-from-repl-package)
      (my/asdf-system-shortest-name)))
 
- (defun my/slime-force-reload-current-system ()
-   "Force reload the ASDF system associated with the current buffer or REPL."
-   (interactive)
+ (defun my-init--slime-operate-on-current-system (operation &optional force)
+   "Run ASDF OPERATION on the system of the current buffer or REPL.
+OPERATION is `load-op' or `test-op'.  If FORCE is non-nil, force it."
    (let ((system (my/asdf-current-system-name)))
      (unless system
        (error "No ASDF system associated with this buffer%s"
@@ -1237,19 +1192,17 @@ Return nil if none can be determined.
                   (format " (REPL package = %S)"
                           (ignore-errors (slime-current-package)))
                 "")))
-     (slime-oos system 'load-op :force t)))
+     (apply #'slime-oos system operation (when force '(:force t)))))
+
+ (defun my/slime-force-reload-current-system ()
+   "Force reload the ASDF system associated with the current buffer or REPL."
+   (interactive)
+   (my-init--slime-operate-on-current-system 'load-op t))
 
  (defun my/slime-load-current-system ()
    "Load the ASDF system associated with the current buffer or REPL."
    (interactive)
-   (let ((system (my/asdf-current-system-name)))
-     (unless system
-       (error "No ASDF system associated with this buffer%s"
-              (if (derived-mode-p 'slime-repl-mode)
-                  (format " (REPL package = %S)"
-                          (ignore-errors (slime-current-package)))
-                "")))
-     (slime-oos system 'load-op)))
+   (my-init--slime-operate-on-current-system 'load-op))
 
  (defun my/slime-load-or-force-reload-current-system (force)
    "Load current ASDF system. With prefix arg FORCE, force reload."
@@ -1272,26 +1225,12 @@ Return nil if none can be determined.
  (defun my/slime-force-test-current-system ()
    "Force test the ASDF system associated with the current buffer or REPL."
    (interactive)
-   (let ((system (my/asdf-current-system-name)))
-     (unless system
-       (error "No ASDF system associated with this buffer%s"
-              (if (derived-mode-p 'slime-repl-mode)
-                  (format " (REPL package = %S)"
-                          (ignore-errors (slime-current-package)))
-                "")))
-     (slime-oos system 'test-op :force t)))
+   (my-init--slime-operate-on-current-system 'test-op t))
 
  (defun my/slime-test-current-system ()
    "Test the ASDF system associated with the current buffer or REPL."
    (interactive)
-   (let ((system (my/asdf-current-system-name)))
-     (unless system
-       (error "No ASDF system associated with this buffer%s"
-              (if (derived-mode-p 'slime-repl-mode)
-                  (format " (REPL package = %S)"
-                          (ignore-errors (slime-current-package)))
-                "")))
-     (slime-oos system 'test-op)))
+   (my-init--slime-operate-on-current-system 'test-op))
 
  (defun my/slime-test-or-force-test-current-system (force)
    "Test current ASDF system. With prefix arg FORCE, force test."
@@ -1336,6 +1275,20 @@ or nil if none found."
        (let ((name (match-string 1)))
          (expand-file-name (concat name ".lisp") asd-dir)))))
 
+ (defun my-init--slime-package-of-asd-buffer (asd-dir)
+   "Return the name of the main package of the project whose .asd is in ASD-DIR.
+The current buffer holds the content of the .asd file.  The name is read in
+the `defpackage' form of package.lisp or, failing that, of the first source
+file of the system, without its \"-tests\" suffix if any."
+   (let ((name (or (my/slime--extract-defpackage-from-file
+                    (expand-file-name "package.lisp" asd-dir))
+                   (let ((first-src (my/slime--asd-first-source-file asd-dir)))
+                     (when first-src
+                       (my/slime--extract-defpackage-from-file first-src))))))
+     (unless name
+       (user-error "No defpackage found in package.lisp or first source file (%s)" asd-dir))
+     (replace-regexp-in-string "-tests\\'" "" name)))
+
  (defun my/slime-call-main ()
    "Clear REPL, insert (in-package xxx) (main), and execute immediately.
 Works in .lisp files (via `slime-current-package'), .asd files,
@@ -1346,40 +1299,15 @@ stripping \"-tests\" suffix if present)."
            (cond
             ;; In dired buffers: find .asd, then extract defpackage
             ((derived-mode-p 'dired-mode)
-             (let* ((asd-dir
-                     (locate-dominating-file
-                      default-directory
-                      (lambda (dir)
-                        (directory-files dir nil "\\.asd\\'"))))
-                    (asd-file (when asd-dir
-                                (car (sort
-                                      (directory-files asd-dir t "\\.asd\\'")
-                                      (lambda (a b)
-                                        (< (length a) (length b)))))))
-                    (asd-file-dir (when asd-file (file-name-directory asd-file)))
-                    (name (when asd-file-dir
-                            (or (my/slime--extract-defpackage-from-file
-                                 (expand-file-name "package.lisp" asd-file-dir))
-                                (with-temp-buffer
-                                  (insert-file-contents asd-file)
-                                  (let ((first-src (my/slime--asd-first-source-file asd-file-dir)))
-                                    (when first-src
-                                      (my/slime--extract-defpackage-from-file first-src))))))))
-               (unless name
-                 (user-error "No defpackage found for project in %s" default-directory))
-               (replace-regexp-in-string "-tests\\'" "" name)))
+             (let ((asd-file (or (car (my-init--asd-files default-directory))
+                                 (user-error "No .asd file found from %s" default-directory))))
+               (with-temp-buffer
+                 (insert-file-contents asd-file)
+                 (my-init--slime-package-of-asd-buffer (file-name-directory asd-file)))))
             ;; In .asd files: find defpackage in package.lisp or first source file
             ((and buffer-file-name
                   (string= "asd" (file-name-extension buffer-file-name)))
-             (let* ((asd-dir (file-name-directory buffer-file-name))
-                    (package-file (expand-file-name "package.lisp" asd-dir))
-                    (name (or (my/slime--extract-defpackage-from-file package-file)
-                              (let ((first-src (my/slime--asd-first-source-file asd-dir)))
-                                (when first-src
-                                  (my/slime--extract-defpackage-from-file first-src))))))
-               (unless name
-                 (user-error "No defpackage found in package.lisp or first source file"))
-               (replace-regexp-in-string "-tests\\'" "" name)))
+             (my-init--slime-package-of-asd-buffer (file-name-directory buffer-file-name)))
             ;; In .lisp files: use slime-current-package
             (t
              (let ((raw-pkg (slime-current-package)))
@@ -1455,14 +1383,21 @@ Returns a flat list of matching files."
 
  (defun dired-clean--get-immediate-subdir (file root-dir)
    "Get the immediate subdirectory of ROOT-DIR that contains FILE.
-Returns the immediate subdirectory path, or nil if FILE is directly in ROOT-DIR."
+Returns the immediate subdirectory path, or ROOT-DIR if FILE is directly in it."
    (let* ((relative (file-relative-name file root-dir))
           (parts (split-string relative "/")))
-     (when (> (length parts) 1)
-       (expand-file-name (car parts) root-dir))))
+     (if (> (length parts) 1)
+         (expand-file-name (car parts) root-dir)
+       root-dir)))
+
+ (defun dired-clean--subdir-name (subdir root-dir)
+   "Return the name of SUBDIR to be displayed, or \".\" if it is ROOT-DIR itself."
+   (if (string= subdir root-dir)
+       "."
+     (file-name-nondirectory (directory-file-name subdir))))
 
  (defun my/dired-clean-build-artifacts ()
-   "Delete .o, .fasl, and .exe files recursively in subdirectories.
+   "Delete .o, .fasl, and .exe files in current directory and its subdirectories.
 Shows files first, then deletes them all at once.
 Files are moved to Windows Recycle Bin."
    (interactive)
@@ -1487,12 +1422,11 @@ Files are moved to Windows Recycle Bin."
             (preview-groups '()))
 
        (dolist (file all-files)
-         (let ((subdir (dired-clean--get-immediate-subdir file dir)))
-           (when subdir
-             (let ((existing (assoc subdir preview-groups)))
-               (if existing
-                   (setcdr existing (cons file (cdr existing)))
-                 (push (cons subdir (list file)) preview-groups))))))
+         (let* ((subdir (dired-clean--get-immediate-subdir file dir))
+                (existing (assoc subdir preview-groups)))
+           (if existing
+               (setcdr existing (cons file (cdr existing)))
+             (push (cons subdir (list file)) preview-groups))))
        
        (if (zerop total)
            (message "No build artifact files found to delete.")
@@ -1510,9 +1444,7 @@ Files are moved to Windows Recycle Bin."
                             (string< (car a) (car b)))))
              (let* ((subdir (car subdir-entry))
                     (files (cdr subdir-entry))
-                    (subdir-name
-                     (file-name-nondirectory
-                      (directory-file-name subdir))))
+                    (subdir-name (dired-clean--subdir-name subdir dir)))
                (insert (format "\n%s/ (%d files):\n"
                                subdir-name (length files)))
                (dolist (file (sort files #'string<))
@@ -1564,8 +1496,7 @@ Files are moved to Windows Recycle Bin."
                (let ((subdir (car subdir-entry))
                      (files (cdr subdir-entry)))
                  (insert (format "\n%s/ (%d files):\n"
-                                 (file-name-nondirectory
-                                  (directory-file-name subdir))
+                                 (dired-clean--subdir-name subdir dir)
                                  (length files)))
                  (dolist (file (sort files #'string<))
                    (insert (format "  ✓ %s\n"

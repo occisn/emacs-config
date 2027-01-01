@@ -211,23 +211,11 @@ In each list, the preferred font comes first; absent fonts are skipped."
                 (height1 (cadr font1))  ; typically: 8, 9
                 (string1 (format "%s %s" family1 height1))
                 (string2 (format (format "%%-%ds" max-length-of-font-name) string1)))
-           (let ((start (point)))
-             (insert (format "%s " string2))
-             (make-text-button start (point)
-                               'action (lambda (_button)
-                                         (my-init--set-font-if-exists family1 height1)
-                                         (message "Font changed to %s %s" family1 height1)
-                                         )
-                               'follow-link t
-                               'face '(:box (:line-width 2 :color "gray50" :style released-button)
-                                            :background "lightgray"
-                                            :foreground "black"
-                                            :weight bold)
-                               'mouse-face '(:box (:line-width 2 :color "gray30" :style pressed-button)
-                                                  :background "darkgray"
-                                                  :foreground "black"
-                                                  :weight bold)
-                               'help-echo "Click this button"))
+           (my-init--insert-button
+            (format "%s " string2)
+            (lambda (_button)
+              (my-init--set-font-if-exists family1 height1)
+              (message "Font changed to %s %s" family1 height1)))
            (insert (propertize fox-text 'face `(:family ,family1 :height ,(* 10 height1))))
            (insert "\n")))
 
@@ -401,7 +389,7 @@ window of the other frame."
 ;;; ===============
 
 (my-init--with-duration-measured-section
- 
+ t
  "Buffers"
  ;; Better-looking list of buffers:
  (defalias 'list-buffers 'ibuffer) ; make ibuffer default
@@ -853,56 +841,19 @@ M-x keycast-mode-line-mode: show current key and its meaning in the mode line
        (newline)
        (insert "Click on any button to change theme ;)\n")
 
-       (insert "\n(1) Light themes:\n")
-       
-       (dolist (theme1 (seq-filter (lambda (item)
-                                     (string= (nth 2 item) "light"))
-                                   *my-themes*))
-         (let* ((theme-name (car theme1))
-                (theme-fn (cadr theme1))
-                (string2 (format (format "%%-%ds" max-length-of-theme-name) theme-name)))
-           (let ((start (point)))
-             (insert (format "%s " string2))
-             (make-text-button start (point)
-                               'action (lambda (_button)
-                                         (funcall (eval theme-fn))) 
-                               'follow-link t
-                               'face '(:box (:line-width 2 :color "gray50" :style released-button)
-                                            :background "lightgray"
-                                            :foreground "black"
-                                            :weight bold)
-                               'mouse-face '(:box (:line-width 2 :color "gray30" :style pressed-button)
-                                                  :background "darkgray"
-                                                  :foreground "black"
-                                                  :weight bold)
-                               'help-echo "Click this button"))
-           (insert "\n")))
+       (cl-loop for (title . light-or-dark) in '(("(1) Light themes:" . "light")
+                                                 ("(2) Dark themes:" . "dark"))
+                do
+                (insert "\n" title "\n")
+                (dolist (theme1 *my-themes*)
+                  (when (string= (nth 2 theme1) light-or-dark)
+                    (let ((theme-fn (cadr theme1)))
+                      (my-init--insert-button
+                       (format (format "%%-%ds " max-length-of-theme-name) (car theme1))
+                       (lambda (_button)
+                         (funcall (eval theme-fn))))
+                      (insert "\n")))))
 
-       (insert "\n(2) Dark themes:\n")
-       
-       (dolist (theme1 (seq-filter (lambda (item)
-                                     (string= (nth 2 item) "dark"))
-                                   *my-themes*))
-         (let* ((theme-name (car theme1))
-                (theme-fn (cadr theme1))
-                (string2 (format (format "%%-%ds" max-length-of-theme-name) theme-name)))
-           (let ((start (point)))
-             (insert (format "%s " string2))
-             (make-text-button start (point)
-                               'action (lambda (_button)
-                                         (funcall (eval theme-fn))) 
-                               'follow-link t
-                               'face '(:box (:line-width 2 :color "gray50" :style released-button)
-                                            :background "lightgray"
-                                            :foreground "black"
-                                            :weight bold)
-                               'mouse-face '(:box (:line-width 2 :color "gray30" :style pressed-button)
-                                                  :background "darkgray"
-                                                  :foreground "black"
-                                                  :weight bold)
-                               'help-echo "Click this button"))
-           (insert "\n")))
-       
        (goto-char (point-min))
        (read-only-mode 1))              ; end of with-current-buffer
 

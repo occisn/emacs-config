@@ -48,6 +48,103 @@ the file and the directory of the current buffer."
        (message "eshell current directory is already the right one")
      (my--eshell-send-cmd (concat "cd " default-directory))))
 
+ ;; === helpers to open shells
+
+ (defun my-init--buffer-with-directory-p ()
+   "Return non-nil if the current buffer is a file or a dired buffer."
+   (or (buffer-file-name) (derived-mode-p 'dired-mode)))
+
+ (defun my-init--current-directory-or-home ()
+   "Return the directory of the current buffer if it is a file or a dired buffer.
+Otherwise, return the home directory.  The name is absolute, without `~'."
+   (expand-file-name
+    (if (my-init--buffer-with-directory-p)
+        (file-name-directory (or (buffer-file-name) default-directory))
+      "~")))
+
+ (defun my-init--start-external (name program &rest args)
+   "Start PROGRAM with ARGS in its own window, under process name NAME.
+Emacs will not ask for confirmation about it when quitting."
+   (set-process-query-on-exit-flag
+    (apply #'start-process name nil program args)
+    nil))
+
+ (defun my-init--quote-for-bash (string)
+   "Return STRING between single quotes, safe for bash even with apostrophes."
+   (concat "'" (string-replace "'" "'\\''" string) "'"))
+
+ (defun my-init--open-comint-shell (name label dir program &rest args)
+   "Run PROGRAM with ARGS in DIR, in a new comint buffer, with UTF-8 encoding.
+NAME gives the names of the process and of the buffer; LABEL is displayed.
+Return the buffer, which is shown in a window."
+   (let ((buffer (generate-new-buffer (format "*%s*" name)))
+         (coding-system-for-read 'utf-8)
+         (coding-system-for-write 'utf-8))
+     (with-current-buffer buffer
+       (setq default-directory dir)
+       (apply #'make-comint-in-buffer name buffer program nil args))
+     (pop-to-buffer buffer)
+     (message "%s started in %s (UTF-8 mode)" label dir)
+     buffer))
+
+ (defvar-local my-init--expected-echo nil
+   "Last input sent to the shell, as long as its echo may still arrive.")
+
+ (defun my-init--remove-echo (output)
+   "Remove from OUTPUT the echo of the last input, if OUTPUT begins with it.
+Contrary to `comint-process-echoes', this never waits for the echo."
+   (if (null my-init--expected-echo)
+       output
+     (let* ((echo my-init--expected-echo)
+            (text (string-replace "\r" "" output))
+            (length (min (length echo) (length text))))
+       (cond
+        ((not (string= (substring echo 0 length) (substring text 0 length)))
+         (setq my-init--expected-echo nil) ; not an echo
+         output)
+        ((= length (length echo))       ; complete
+         (setq my-init--expected-echo nil)
+         (substring text length))
+        (t                              ; the rest is in the next output
+         (setq my-init--expected-echo (substring echo length))
+         "")))))
+
+ (defun my-init--hide-echo-in-current-buffer ()
+   "Hide the echo of the commands sent to the shell of the current comint buffer."
+   (add-hook 'comint-input-filter-functions
+             (lambda (input) (setq my-init--expected-echo input))
+             nil t)
+   (add-hook 'comint-preoutput-filter-functions #'my-init--remove-echo nil t))
+
+ (defun my-init--delete-bash-startup-warnings (_output)
+   "Delete the harmless warnings displayed by bash when it has no terminal.
+To be used in `comint-output-filter-functions'; stop after the last warning."
+   (save-excursion
+     (goto-char (point-min))
+     (let ((inhibit-read-only t))
+       (while (re-search-forward
+               "^bash: \\(?:cannot set terminal process group\\|\\(no job control in this shell\\)\\).*\n"
+               nil t)
+         (when (match-beginning 1)
+           (remove-hook 'comint-output-filter-functions
+                        #'my-init--delete-bash-startup-warnings t))
+         (delete-region (match-beginning 0) (match-end 0))))))
+
+ (defun my-init--open-eat-shell (name dir program &rest args)
+   "Run PROGRAM with ARGS in DIR, in a new `eat' terminal buffer.
+NAME gives the names of the process and of the buffer.
+Return the buffer, which is shown in a window."
+   (unless (require 'eat nil t)
+     (user-error "Package `eat' is not installed"))
+   (let ((buffer (generate-new-buffer (format "*%s (eat)*" name))))
+     (with-current-buffer buffer
+       (setq default-directory dir)
+       (eat-mode)
+       (eat-exec buffer name program nil args))
+     (pop-to-buffer buffer)
+     (message "%s (eat) started in %s" name dir)
+     buffer))
+
  ;; === cmd syntax highlighting in org-mode source blocks
  (with-eval-after-load 'org-src
    (add-to-list 'org-src-lang-modes '("cmd" . bat)))
@@ -58,31 +155,22 @@ the file and the directory of the current buffer."
    (defun my/open-cmd-shell-external ()
      "Open cmd in a native window, within the directory of current buffer (if it is a dired or a file)."
      (interactive)
-     (if (or (buffer-file-name) (derived-mode-p 'dired-mode))
-         (let ((proc (start-process "cmd" nil "cmd.exe" "/C" "start" "cmd.exe" "/K" "cd" default-directory)))
-           (set-process-query-on-exit-flag proc nil)
-           (message "Native cms window opened in %s" default-directory))
-       (let ((proc (start-process "powershell" nil "cmd.exe" "/C" "start" "cmd.exe")))
-         (set-process-query-on-exit-flag proc nil)
-         (message "No directory identified. Native cmd window opened."))))
+     (if (my-init--buffer-with-directory-p)
+         (progn
+           (my-init--start-external "cmd" "cmd.exe" "/C" "start" "cmd.exe" "/K" "cd" default-directory)
+           (message "Native cmd window opened in %s" default-directory))
+       (my-init--start-external "cmd" "cmd.exe" "/C" "start" "cmd.exe")
+       (message "No directory identified. Native cmd window opened.")))
 
    (defun my/open-cmd-shell-in-emacs ()
      "Open a Windows cmd.exe shell inside an Emacs buffer, using UTF-8 encoding and starting in the current buffer's directory (if any)."
      (interactive)
-     (let* ((default-dir (if (or (buffer-file-name) (derived-mode-p 'dired-mode))
-                             (file-name-directory (or (buffer-file-name) default-directory))
-                           (expand-file-name "~")))
-            (buffer-name (generate-new-buffer-name "*cmd*"))
-            (coding-system-for-read 'utf-8)
-            (coding-system-for-write 'utf-8))
-       (with-current-buffer (get-buffer-create buffer-name)
-         (setq default-directory default-dir)
-         ;; Start cmd in UTF-8 mode (codepage 65001) and set to correct directory
-         (apply #'make-comint-in-buffer "cmd" (current-buffer)
-                "cmd.exe" nil
-                (list "/K" (format "chcp 65001 > nul && cd /d \"%s\"" default-dir)))
-         (pop-to-buffer (current-buffer))
-         (message "cmd.exe started in %s (UTF-8 mode)" default-dir)))))
+     ;; Start cmd in UTF-8 mode (codepage 65001).  No `cd' here: cmd already
+     ;; starts in the right directory, and it does not understand the \" by
+     ;; which Emacs protects double quotes inside an argument.
+     (my-init--open-comint-shell
+      "cmd" "cmd.exe" (my-init--current-directory-or-home)
+      "cmd.exe" "/K" "chcp 65001 > nul")))
 
  ;; === powershell
 
@@ -94,33 +182,25 @@ the file and the directory of the current buffer."
    (defun my/open-powershell-external ()
      "Open Powershell in a native window, within the directory of current buffer (if it is a dired or a file)."
      (interactive)
-     (if (or (buffer-file-name) (derived-mode-p 'dired-mode))
-         (let ((proc (start-process "powershell" nil "cmd.exe" "/C" "start" "powershell.exe" "-NoExit" "-Command" (format "Set-Location '%s'" default-directory))))
-           (set-process-query-on-exit-flag proc nil)
+     (if (my-init--buffer-with-directory-p)
+         (progn
+           (my-init--start-external "powershell" "cmd.exe" "/C" "start" "powershell.exe" "-NoExit" "-Command" (format "Set-Location '%s'" default-directory))
            (message "Native Powershell window opened in %s" default-directory))
-       (let ((proc (start-process "powershell" nil "cmd.exe" "/C" "start" "powershell.exe" "-NoExit")))
-         (set-process-query-on-exit-flag proc nil)
-         (message "No directory identified. Native Powershell window opened."))))
+       (my-init--start-external "powershell" "cmd.exe" "/C" "start" "powershell.exe" "-NoExit")
+       (message "No directory identified. Native Powershell window opened.")))
 
    (defun my/open-powershell-in-emacs ()
      "Open PowerShell inside an Emacs buffer, using UTF-8 encoding,
 and starting in the current buffer's directory (if any)."
      (interactive)
-     (let* ((default-dir (if (or (buffer-file-name) (derived-mode-p 'dired-mode))
-                             (file-name-directory (or (buffer-file-name) default-directory))
-                           (expand-file-name "~")))
-            (buffer-name (generate-new-buffer-name "*PowerShell*"))
-            (process-environment (cons "CHCP=65001" process-environment))
-            (coding-system-for-read 'utf-8)
-            (coding-system-for-write 'utf-8))
-       (with-current-buffer (get-buffer-create buffer-name)
-         (setq default-directory default-dir)
-         ;; Use UTF-8 mode and set console codepage to 65001 inside PowerShell
-         (apply #'make-comint-in-buffer "PowerShell" (current-buffer)
-                "powershell.exe" nil
-                '("-NoExit" "-Command" "chcp 65001; [Console]::OutputEncoding = [Text.Encoding]::UTF8"))
-         (pop-to-buffer (current-buffer))
-         (message "PowerShell started in %s (UTF-8 mode)" default-dir)))))
+     ;; Use UTF-8 mode and set console codepage to 65001 inside PowerShell
+     (let ((process-environment (cons "CHCP=65001" process-environment)))
+       (with-current-buffer
+           (my-init--open-comint-shell
+            "PowerShell" "PowerShell" (my-init--current-directory-or-home)
+            "powershell.exe" "-NoExit" "-Command"
+            "chcp 65001 > $null; [Console]::OutputEncoding = [Text.Encoding]::UTF8")
+         (my-init--hide-echo-in-current-buffer)))))
 
  ;; === msys2 bash (Windows only)
 
@@ -131,7 +211,7 @@ and starting in the current buffer's directory (if any)."
    (let ((msys2-shell-cmd (bound-and-true-p *msys2-shell-cmd*)))
      (unless (file-exists-p msys2-shell-cmd)
        (user-error "Could not find MSYS2 shell script at %s" msys2-shell-cmd))
-     (if (or (buffer-file-name) (derived-mode-p 'dired-mode))
+     (if (my-init--buffer-with-directory-p)
          (let ((dir default-directory))
            (start-process "msys2" nil msys2-shell-cmd "-defterm" "-here" "-mingw64")
            (message "Native MSYS2 window opened in %s" dir))
@@ -142,9 +222,7 @@ and starting in the current buffer's directory (if any)."
    "Open MSYS2 shell inside an Emacs buffer, using UTF-8 encoding
 and starting in the current buffer's directory (if any)."
    (interactive)
-   (let* ((default-dir (if (or (buffer-file-name) (derived-mode-p 'dired-mode))
-                           (file-name-directory (or (buffer-file-name) default-directory))
-                         (expand-file-name "~")))
+   (let* ((default-dir (my-init--current-directory-or-home))
           ;; Path to msys2_shell.cmd
           (msys2-shell-cmd *msys2-shell-cmd*)
           (buffer-name (generate-new-buffer-name "*MSYS2*"))
@@ -191,42 +269,34 @@ and starting in the current buffer's directory (if any)."
  (defun my/open-git-bash-external ()
    "Open Git Bash in a native window, within the directory of current buffer (if it is a dired or a file)."
    (interactive)
-   (if (or (buffer-file-name) (derived-mode-p 'dired-mode))
-       (let ((proc (start-process "git-bash" nil "cmd.exe" "/C" 
+   (if (my-init--buffer-with-directory-p)
+       (progn
+         (my-init--start-external "git-bash" "cmd.exe" "/C" 
                                   "cd" "/d" default-directory "&&"
-                                  "start" "" *git-bash-executable* "--login" "-i")))
-         (set-process-query-on-exit-flag proc nil)
+                                  "start" "" *git-bash-executable* "--login" "-i")
          (message "Native Git Bash window opened in %s" default-directory))
-     (let ((proc (start-process "git-bash" nil "cmd.exe" "/C" "start" "" 
-                                *git-bash-executable* "--login" "-i")))
-       (set-process-query-on-exit-flag proc nil)
-       (message "No directory identified. Native Git Bash window opened."))))
+     (my-init--start-external "git-bash" "cmd.exe" "/C" "start" "" 
+                              *git-bash-executable* "--login" "-i")
+     (message "No directory identified. Native Git Bash window opened.")))
 
  (defun my/open-git-bash-in-emacs ()
    "Open Git Bash inside an Emacs buffer, using UTF-8 encoding
 and starting in the current buffer's directory (if any)."
    (interactive)
-   (let* ((default-dir (if (or (buffer-file-name) (derived-mode-p 'dired-mode))
-                           (file-name-directory (or (buffer-file-name) default-directory))
-                         (expand-file-name "~")))
-          ;; Adjust the path if Git is installed elsewhere:
-          (bash-path *git-bash-executable*)
-          (buffer-name (generate-new-buffer-name "*Git Bash*"))
-          (coding-system-for-read 'utf-8)
-          (coding-system-for-write 'utf-8))
-     (unless (file-exists-p bash-path)
-       (user-error "Could not find Git Bash executable (bash.exe)"))
-     (let ((process-environment (cons "MSYS_NO_PATHCONV=1" process-environment)))
-       (with-current-buffer (get-buffer-create buffer-name)
-         (setq default-directory default-dir)
-         ;; Use --login to load ~/.bashrc and -i for interactivity
-         (apply #'make-comint-in-buffer "Git Bash" (current-buffer)
-                bash-path nil '("--login" "-i"))
-         ;; Send cd command to ensure directory is correct
-         (comint-send-string (get-buffer-process (current-buffer))
-                             (format "cd '%s'\n" default-dir))
-         (pop-to-buffer (current-buffer))
-         (message "Git Bash started in %s (UTF-8 mode)" default-dir))))) ) ; end of when *my-init--windows-p* for git bash
+   (unless (file-exists-p *git-bash-executable*)
+     (user-error "Could not find Git Bash executable (bash.exe)"))
+   (let ((process-environment (cons "MSYS_NO_PATHCONV=1" process-environment)))
+     ;; Use --login to load ~/.bashrc and -i for interactivity.
+     ;; No `cd' is necessary: bash starts in the right directory.
+     (with-current-buffer
+         (my-init--open-comint-shell
+          "Git Bash" "Git Bash" (my-init--current-directory-or-home)
+          *git-bash-executable* "--login" "-i")
+       ;; The prompt of Git Bash sets the title of the window: remove this code.
+       (add-hook 'comint-output-filter-functions #'comint-osc-process-output nil t)
+       (add-hook 'comint-output-filter-functions
+                 #'my-init--delete-bash-startup-warnings nil t))))
+ ) ; end of when *my-init--windows-p* for git bash
 
  ;; === eat (pure-elisp terminal emulator — renders TUIs like claude, htop, vim)
 
@@ -354,8 +424,8 @@ quotes, so names containing either are refused."
       ((string-empty-p name) "claude --remote-control")
       ((string-match-p "[;\"]" name)
        (user-error "Session name must not contain `;' or `\"' (Windows Terminal would mangle it)"))
-      (t (let ((quoted-name (replace-regexp-in-string "'" "'\\\\''" name)))
-           (format "claude --name '%s' --remote-control '%s'"
+      (t (let ((quoted-name (my-init--quote-for-bash name)))
+           (format "claude --name %s --remote-control %s"
                    quoted-name quoted-name))))))
 
  ;; === claude in an Emacs buffer, through ghostel (Windows and WSL/Linux)
@@ -473,9 +543,7 @@ return to terminal input, C-c C-c to send C-c.
 See `my-init--open-claude-in-emacs'."
    (interactive)
    (my-init--open-claude-in-emacs
-    (if (or (buffer-file-name) (derived-mode-p 'dired-mode))
-        (file-name-directory (or (buffer-file-name) default-directory))
-      "~")
+    (my-init--current-directory-or-home)
     t t))
 
  (defun quick-claude (&optional in-downloads)
@@ -512,58 +580,55 @@ See `my-init--open-claude-in-emacs'."
    "Convert WINDOWS-PATH to its WSL equivalent (e.g. /mnt/c/...).
 Invokes wsl.exe directly via `call-process' (no intermediate cmd.exe)
 so that cmd metacharacters such as `&' or `|' in the path are not
-interpreted by the shell. Returns the trimmed `wslpath' output, or an
+interpreted by the shell.  The option `-e' avoids the Linux shell, which
+would choke on an apostrophe.  Returns the trimmed `wslpath' output, or an
 empty string on failure."
    (with-temp-buffer
-     (if (zerop (call-process "wsl.exe" nil t nil "wslpath" windows-path))
+     (if (zerop (call-process "wsl.exe" nil t nil "-e" "wslpath" windows-path))
          (string-trim (buffer-string))
        "")))
 
  (defun my/open-wsl-shell-external ()
    "Open a visible WSL terminal (bash) window in the directory of the current buffer."
    (interactive)
-   (let* ((dir (if (or (buffer-file-name) (derived-mode-p 'dired-mode))
-                   (file-name-directory (or (buffer-file-name) default-directory))
-                 (expand-file-name "~")))
+   (let* ((dir (my-init--current-directory-or-home))
           ;; Convert Windows path to WSL path (/mnt/c/Users/...)
           (wsl-dir (my-init--wslpath dir)))
      (message "wsl-dir = %s" wsl-dir)
      (if (and wsl-dir (not (string-empty-p wsl-dir)))
          ;; Use `cmd /C start` to open a visible terminal window
-         (let ((proc (start-process
-                      "wsl" nil
-                      "cmd.exe" "/C" "start" "wsl.exe" "~"
-                      "-e" "bash" "-c"
-                      (format "cd '%s' && exec bash --login -i" wsl-dir))))
-           (set-process-query-on-exit-flag proc nil)
+         (progn
+           (my-init--start-external
+            "wsl"
+            "cmd.exe" "/C" "start" "wsl.exe" "~"
+            "-e" "bash" "-c"
+            (format "cd %s && exec bash --login -i"
+                    (my-init--quote-for-bash wsl-dir)))
            (message "Opened WSL shell in %s" wsl-dir))
-       (let ((proc (start-process "wsl" nil "cmd.exe" "/C" "start" "wsl.exe")))
-         (set-process-query-on-exit-flag proc nil)
-         (message "Opened WSL shell in home directory.")))))
+       (my-init--start-external "wsl" "cmd.exe" "/C" "start" "wsl.exe")
+       (message "Opened WSL shell in home directory."))))
 
  (defun my/open-wsl-shell-in-wt-tab ()
    "Open a WSL bash session as a new tab in Windows Terminal.
 If a `wt' window already exists, the tab is added to the most-recently-used
 one (via `wt -w 0 nt'); otherwise Windows Terminal launches a new window."
    (interactive)
-   (let* ((dir (if (or (buffer-file-name) (derived-mode-p 'dired-mode))
-                   (file-name-directory (or (buffer-file-name) default-directory))
-                 (expand-file-name "~")))
+   (let* ((dir (my-init--current-directory-or-home))
           (wsl-dir (my-init--wslpath dir)))
      (if (and wsl-dir (not (string-empty-p wsl-dir)))
-         (let ((proc (start-process
-                      "wt" nil
-                      "cmd.exe" "/C" "start" "wt.exe"
-                      "-w" "0" "nt"
-                      "wsl.exe" "-e" "bash" "-c"
-                      (format "cd '%s' && exec bash --login -i" wsl-dir))))
-           (set-process-query-on-exit-flag proc nil)
+         (progn
+           (my-init--start-external
+            "wt"
+            "cmd.exe" "/C" "start" "wt.exe"
+            "-w" "0" "nt"
+            "wsl.exe" "-e" "bash" "-c"
+            (format "cd %s && exec bash --login -i"
+                    (my-init--quote-for-bash wsl-dir)))
            (message "Opened WSL tab in Windows Terminal at %s" wsl-dir))
-       (let ((proc (start-process
-                    "wt" nil
-                    "cmd.exe" "/C" "start" "wt.exe" "-w" "0" "nt" "wsl.exe")))
-         (set-process-query-on-exit-flag proc nil)
-         (message "Opened WSL tab in Windows Terminal (home).")))))
+       (my-init--start-external
+        "wt"
+        "cmd.exe" "/C" "start" "wt.exe" "-w" "0" "nt" "wsl.exe")
+       (message "Opened WSL tab in Windows Terminal (home)."))))
 
  (defun my/open-wsl-claude-in-wt-tab ()
    "Open a WSL bash session as a new Windows Terminal tab and launch `claude' in it.
@@ -574,27 +639,23 @@ exits, the tab falls back to an interactive bash instead of closing.
 Prompts for an optional session name, passed as `claude --name'.
 Remote Control is enabled in the session."
    (interactive)
-   (let* ((dir (if (or (buffer-file-name) (derived-mode-p 'dired-mode))
-                   (file-name-directory (or (buffer-file-name) default-directory))
-                 (expand-file-name "~")))
+   (let* ((dir (my-init--current-directory-or-home))
           (claude-cmd (my-init--claude-command-with-optional-name dir))
           (wsl-dir (my-init--wslpath dir)))
      (when (string-empty-p wsl-dir)
        (user-error "Could not convert %s into a WSL path" dir))
-     (let ((proc (start-process
-                  "wt" nil
-                  "cmd.exe" "/C" "start" "wt.exe"
-                  "-w" "0" "nt"
-                  "wsl.exe" "-e" "bash" "--login" "-i" "-c"
-                  ;; No `;' here: wt.exe treats it as its own subcommand
-                  ;; separator (even inside a quoted argument) and would open
-                  ;; a second, broken tab.  `|| true &&' chains instead.
-                  ;; POSIX single-quoting: ' inside the path becomes '\''
-                  (format "cd '%s' && %s || true && exec bash --login -i"
-                          (replace-regexp-in-string "'" "'\\\\''" wsl-dir)
-                          claude-cmd))))
-       (set-process-query-on-exit-flag proc nil)
-       (message "Opened WSL tab with claude in Windows Terminal at %s" wsl-dir))))
+     (my-init--start-external
+      "wt"
+      "cmd.exe" "/C" "start" "wt.exe"
+      "-w" "0" "nt"
+      "wsl.exe" "-e" "bash" "--login" "-i" "-c"
+      ;; No `;' here: wt.exe treats it as its own subcommand
+      ;; separator (even inside a quoted argument) and would open
+      ;; a second, broken tab.  `|| true &&' chains instead.
+      (format "cd %s && %s || true && exec bash --login -i"
+              (my-init--quote-for-bash wsl-dir)
+              claude-cmd))
+     (message "Opened WSL tab with claude in Windows Terminal at %s" wsl-dir)))
 
  (defun my--wsl-comint-preoutput-filter (output)
    "Filter to handle WSL output."
@@ -605,9 +666,7 @@ Remote Control is enabled in the session."
 The prompt is 'fake' and is not updated with successive 'cd'."
    (interactive)
 
-   (let* ((win-dir (if (or (buffer-file-name) (derived-mode-p 'dired-mode))
-                       (file-name-directory (or (buffer-file-name) default-directory))
-                     (expand-file-name "~")))
+   (let* ((win-dir (my-init--current-directory-or-home))
           ;; Convert Windows path to WSL path
           (wsl-dir (my-init--wslpath (expand-file-name win-dir)))
           (buffer-name (generate-new-buffer-name "*WSL*"))
@@ -631,12 +690,10 @@ The prompt is 'fake' and is not updated with successive 'cd'."
          (set-process-query-on-exit-flag proc nil)
          (when (and proc wsl-dir)
            (sit-for 1)
-           (process-send-string proc (format "cd '%s'\n" wsl-dir))
+           (process-send-string proc (format "cd %s\n" (my-init--quote-for-bash wsl-dir)))
            (sit-for 0.3)
            ;; Configure bash to always show prompt
-           (process-send-string proc "export PROMPT_COMMAND='echo -n \"[WSL:$(pwd)]$ \"'\n")
-           (sit-for 0.2)
-           (process-send-string proc "\n")))
+           (process-send-string proc "export PROMPT_COMMAND='echo -n \"[WSL:$(pwd)]$ \"'\n")))
        (pop-to-buffer (current-buffer))
        (goto-char (point-max))
        (message "WSL (comint) started in %s" win-dir))))
@@ -649,59 +706,50 @@ Unlike `my/open-wsl-shell-in-emacs' (comint-based, dumb terminal),
 this supports full-screen TUI programs such as `claude', `htop',
 `vim', `less', `top', etc."
    (interactive)
-   (unless (require 'eat nil t)
-     (user-error "Package `eat' is not installed"))
-   (let* ((win-dir (if (or (buffer-file-name) (derived-mode-p 'dired-mode))
-                       (file-name-directory (or (buffer-file-name) default-directory))
-                     (expand-file-name "~")))
+   (let* ((dir (my-init--current-directory-or-home))
           (wsl-path (or (executable-find "wsl.exe")
                         (user-error "Could not find wsl.exe")))
-          (buffer (generate-new-buffer "*WSL (eat)*")))
-     ;; `wsl.exe --cd <win-dir>' starts inside the corresponding Linux
-     ;; path (handles `/mnt/c/...' translation for us).
-     ;;
-     ;; The rest of the command chain exists because wsl.exe, when
-     ;; spawned from `make-process' (i.e. without a real Windows
-     ;; console), does NOT forward Emacs's ConPTY into WSL as a Linux
-     ;; pty — bash inside WSL sees stdin as a pipe, `isatty(0)' is
-     ;; false, readline never activates, and there is no echo or line
-     ;; editing (confirmed: `tty' returns "not a tty" in this mode).
-     ;; To work around that we use `script -qfc CMD /dev/null', which
-     ;; allocates a fresh pty on the Linux side and runs CMD inside it.
-     ;; (`script' is part of util-linux and present on all
-     ;; Debian/Ubuntu WSL distributions by default.  `-q' suppresses
-     ;; "Script started" banners, `-f' flushes output after each write
-     ;; so typing feels live, `/dev/null' discards the typescript file.)
-     ;;
-     ;; Inside the new pty we reset TERMINFO and TERM: eat exports
-     ;; TERM=eat-truecolor and TERMINFO=<Windows-path> into the child's
-     ;; environment, and WSL ncurses cannot read a Windows terminfo
-     ;; directory.  Clearing TERMINFO and forcing TERM=xterm-256color
-     ;; gives readline a terminfo entry it can find, at the cost of a
-     ;; few eat-specific color/cursor extensions.
-     (with-current-buffer buffer
-       (setq default-directory win-dir)
-       (eat-mode)
-       (eat-exec buffer "WSL" wsl-path nil
-                 (list "--cd" win-dir "--"
-                       "script" "-qfc"
-                       "env -u TERMINFO TERM=xterm-256color LANG=C.UTF-8 bash --login -i"
-                       "/dev/null"))
-       ;; Force UTF-8 on the *input* side of the child process so chars
-       ;; like `é' go as UTF-8 (0xC3 0xA9), not as a single Latin-1 /
-       ;; CP1252 byte (0xE9).  Leave output coding alone — eat decodes
-       ;; raw bytes itself and would break if we touched it.  The
-       ;; `LANG=C.UTF-8' in the exec line above is the matching fix on
-       ;; the bash side: without a UTF-8 locale, readline renders
-       ;; bytes >= 0x80 as `\NNN' octal escapes regardless of what we
-       ;; send.
-       (when-let* ((proc (get-buffer-process buffer)))
-         (set-process-coding-system
-          proc
-          (car (process-coding-system proc))
-          'utf-8-unix)))
-     (pop-to-buffer buffer)
-     (message "WSL (eat) started in %s" win-dir))) ) ; end of when *my-init--windows-p* for wsl
+          ;; `wsl.exe --cd <win-dir>' starts inside the corresponding Linux
+          ;; path (handles `/mnt/c/...' translation for us).
+          ;;
+          ;; The rest of the command chain exists because wsl.exe, when
+          ;; spawned from `make-process' (i.e. without a real Windows
+          ;; console), does NOT forward Emacs's ConPTY into WSL as a Linux
+          ;; pty — bash inside WSL sees stdin as a pipe, `isatty(0)' is
+          ;; false, readline never activates, and there is no echo or line
+          ;; editing (confirmed: `tty' returns "not a tty" in this mode).
+          ;; To work around that we use `script -qfc CMD /dev/null', which
+          ;; allocates a fresh pty on the Linux side and runs CMD inside it.
+          ;; (`script' is part of util-linux and present on all
+          ;; Debian/Ubuntu WSL distributions by default.  `-q' suppresses
+          ;; "Script started" banners, `-f' flushes output after each write
+          ;; so typing feels live, `/dev/null' discards the typescript file.)
+          ;;
+          ;; Inside the new pty we reset TERMINFO and TERM: eat exports
+          ;; TERM=eat-truecolor and TERMINFO=<Windows-path> into the child's
+          ;; environment, and WSL ncurses cannot read a Windows terminfo
+          ;; directory.  Clearing TERMINFO and forcing TERM=xterm-256color
+          ;; gives readline a terminfo entry it can find, at the cost of a
+          ;; few eat-specific color/cursor extensions.
+          (buffer (my-init--open-eat-shell
+                   "WSL" dir
+                   wsl-path "--cd" dir "--"
+                   "script" "-qfc"
+                   "env -u TERMINFO TERM=xterm-256color LANG=C.UTF-8 bash --login -i"
+                   "/dev/null")))
+     ;; Force UTF-8 on the *input* side of the child process so chars
+     ;; like `é' go as UTF-8 (0xC3 0xA9), not as a single Latin-1 /
+     ;; CP1252 byte (0xE9).  Leave output coding alone — eat decodes
+     ;; raw bytes itself and would break if we touched it.  The
+     ;; `LANG=C.UTF-8' in the command above is the matching fix on
+     ;; the bash side: without a UTF-8 locale, readline renders
+     ;; bytes >= 0x80 as `\NNN' octal escapes regardless of what we
+     ;; send.
+     (when-let* ((proc (get-buffer-process buffer)))
+       (set-process-coding-system
+        proc
+        (car (process-coding-system proc))
+        'utf-8-unix)))) ) ; end of when *my-init--windows-p* for wsl
 
  ;; === Linux shell functions
 
@@ -709,18 +757,14 @@ this supports full-screen TUI programs such as `claude', `htop',
    (defun my/open-terminal-external ()
      "Open an external terminal in the current directory."
      (interactive)
-     (let ((dir (if (or (buffer-file-name) (derived-mode-p 'dired-mode))
-                    (file-name-directory (or (buffer-file-name) default-directory))
-                  (expand-file-name "~"))))
+     (let ((dir (my-init--current-directory-or-home)))
        (start-process "terminal" nil "x-terminal-emulator" "--working-directory" dir)
        (message "External terminal opened in %s" dir)))
 
    (defun my/open-bash-in-emacs ()
      "Open a bash shell inside an Emacs buffer."
      (interactive)
-     (let* ((default-dir (if (or (buffer-file-name) (derived-mode-p 'dired-mode))
-                             (file-name-directory (or (buffer-file-name) default-directory))
-                           (expand-file-name "~")))
+     (let* ((default-dir (my-init--current-directory-or-home))
             (buf-name (generate-new-buffer-name (format "*bash: %s*" (abbreviate-file-name default-dir)))))
        (let ((default-directory default-dir))
          (shell buf-name)
@@ -745,20 +789,10 @@ and with `--login -i' so that:
  - the shell is both login and interactive, so `.bash_profile' and
    `.bashrc' both run (matching how `wsl.exe' starts bash)."
      (interactive)
-     (unless (require 'eat nil t)
-       (user-error "Package `eat' is not installed"))
-     (let* ((default-dir (if (or (buffer-file-name) (derived-mode-p 'dired-mode))
-                             (file-name-directory (or (buffer-file-name) default-directory))
-                           (expand-file-name "~")))
-            (buffer (generate-new-buffer "*bash (eat)*")))
-       (with-current-buffer buffer
-         (setq default-directory default-dir)
-         (eat-mode)
-         (eat-exec buffer "bash" "/usr/bin/env" nil
-                   '("-u" "TERMINFO" "TERM=xterm-256color"
-                     "bash" "--login" "-i")))
-       (pop-to-buffer buffer)
-       (message "bash (eat) started in %s" default-dir))))
+     (my-init--open-eat-shell
+      "bash" (my-init--current-directory-or-home)
+      "/usr/bin/env" "-u" "TERMINFO" "TERM=xterm-256color"
+      "bash" "--login" "-i")))
 
  ;; === WSL shell functions (from inside WSL)
 
@@ -768,17 +802,14 @@ and with `--login -i' so that:
 Uses `cmd.exe /C start wsl.exe --cd DIR' so Windows spawns a new console
 and WSL starts inside DIR (accepts Linux or Windows paths)."
      (interactive)
-     (let* ((dir (if (or (buffer-file-name) (derived-mode-p 'dired-mode))
-                     (file-name-directory (or (buffer-file-name) default-directory))
-                   (expand-file-name "~")))
+     (let* ((dir (my-init--current-directory-or-home))
             (cmd-exe (or (executable-find "cmd.exe")
                          "/mnt/c/Windows/System32/cmd.exe")))
        (unless (file-executable-p cmd-exe)
          (user-error "Could not find cmd.exe to launch external WSL terminal"))
-       (let ((proc (start-process "wsl-term" nil
-                                  cmd-exe "/C" "start" "wsl.exe" "--cd" dir)))
-         (set-process-query-on-exit-flag proc nil)
-         (message "External WSL terminal opened in %s" dir))))
+       (my-init--start-external "wsl-term"
+                                cmd-exe "/C" "start" "wsl.exe" "--cd" dir)
+       (message "External WSL terminal opened in %s" dir)))
 
    (defun my/open-wsl-claude-in-wt-tab-from-wsl ()
      "Open a new Windows Terminal tab running WSL bash and launch `claude' in it.
@@ -791,24 +822,20 @@ falls back to an interactive bash instead of closing.
 Prompts for an optional session name, passed as `claude --name'.
 Remote Control is enabled in the session."
      (interactive)
-     (let* ((dir (expand-file-name
-                  (if (or (buffer-file-name) (derived-mode-p 'dired-mode))
-                      (file-name-directory (or (buffer-file-name) default-directory))
-                    "~")))
+     (let* ((dir (my-init--current-directory-or-home))
             (claude-cmd (my-init--claude-command-with-optional-name dir))
             (wt-exe (or (executable-find "wt.exe")
                         (user-error "Could not find wt.exe (Windows Terminal) on PATH"))))
-       (let ((proc (start-process
-                    "wt" nil
-                    wt-exe "-w" "0" "nt"
-                    "wsl.exe" "--cd" dir
-                    "-e" "bash" "--login" "-i" "-c"
-                    ;; No `;' here: wt.exe treats it as its own subcommand
-                    ;; separator (even inside a quoted argument) and would
-                    ;; open a second, broken tab.
-                    (concat claude-cmd " || true && exec bash --login -i"))))
-         (set-process-query-on-exit-flag proc nil)
-         (message "Opened WSL tab with claude in Windows Terminal at %s" dir)))))
+       (my-init--start-external
+        "wt"
+        wt-exe "-w" "0" "nt"
+        "wsl.exe" "--cd" dir
+        "-e" "bash" "--login" "-i" "-c"
+        ;; No `;' here: wt.exe treats it as its own subcommand
+        ;; separator (even inside a quoted argument) and would
+        ;; open a second, broken tab.
+        (concat claude-cmd " || true && exec bash --login -i"))
+       (message "Opened WSL tab with claude in Windows Terminal at %s" dir))))
 
  ;; === open WSL bashrc
  ;; TIP: when you edited .bashrc from Windows, it saved the file with

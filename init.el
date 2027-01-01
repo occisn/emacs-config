@@ -268,12 +268,11 @@ For instance: 123456 as a number --> 123,456 as a string
                   (match-string 2 num))))
      num))
 
- (defun my--insert-dired-button (action)
-   "Insert a clickable \"DIRED\" text button at point that runs ACTION when clicked.
-ACTION is called with one argument (the button) and typically navigates dired.
-(v1, available in occisn/emacs-utils GitHub repository)"
+ (defun my-init--insert-button (label action)
+   "Insert a clickable text button showing LABEL at point.
+ACTION is called with one argument (the button) when it is clicked."
    (let ((start (point)))
-     (insert "DIRED")
+     (insert label)
      (make-text-button start (point)
                        'action action
                        'follow-link t
@@ -286,6 +285,11 @@ ACTION is called with one argument (the button) and typically navigates dired.
                                           :foreground "black"
                                           :weight bold)
                        'help-echo "Click this button")))
+
+ (defun my--insert-dired-button (action)
+   "Insert a clickable \"DIRED\" text button at point that runs ACTION when clicked.
+ACTION is called with one argument (the button) and typically navigates dired."
+   (my-init--insert-button "DIRED" action))
 
  (defun my/list-big-files-in-current-directory-and-subdirectories ()
    "List big files in current dired directory and its sub-directories.
