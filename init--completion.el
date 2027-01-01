@@ -98,6 +98,24 @@
 
  (global-set-key (kbd "C-x C-n") #'my/default-find-file)
 
+ ;; problem: a new file left empty is not "modified", so C-x k closes it
+ ;; without asking anything, and the file is not created
+ (defun my-init--propose-to-create-empty-file ()
+   "When closing a new file left empty, ask whether to create it.
+Always return t, so that the buffer is closed."
+   (when (and buffer-file-name
+              (memq this-command '(kill-buffer kill-current-buffer))
+              (zerop (buffer-size))
+              (not (buffer-modified-p))
+              (not (file-exists-p buffer-file-name))
+              (y-or-n-p (format "Create empty file %s? "
+                                (file-name-nondirectory buffer-file-name))))
+     (set-buffer-modified-p t)
+     (save-buffer))
+   t)
+
+ (add-hook 'kill-buffer-query-functions #'my-init--propose-to-create-empty-file)
+
  ;; problem: when we want to create a directory with +:
  ;;    - ivy is enabled, which is not very useful
  ;;    - Shift-Space erase what we wrote
