@@ -10,6 +10,25 @@
  t
  "Three general hydras"
 
+ ;; (0) Personal directories hydra, called from the general hydra
+
+ (defun my/personal-directories-hydra ()
+   "Launch a hydra which opens personal directories in dired.
+The directories come from `*my-init--personal-directories*'.  The hydra is
+built at each call, so that a change of this list is immediately visible."
+   (interactive)
+   (unless *my-init--personal-directories*
+     (user-error "`*my-init--personal-directories*' is not set (check personal--directories-and-files-and-constants.el)"))
+   (eval
+    `(defhydra hydra-personal-directories (:exit t :columns 3)
+       "Personal directories"
+       ,@(mapcar (lambda (entry)
+                   (pcase-let ((`(,key ,name ,directory) entry))
+                     `(,key (my-init--dired-open-directory-if-valid ,name ,directory) ,name)))
+                 *my-init--personal-directories*))
+    t)
+   (funcall 'hydra-personal-directories/body))
+
  ;; (1) General hydra
 
  (defhydra hydra-general (:exit t :hint nil)
@@ -45,7 +64,7 @@ Macros : F3 and F4 | M-x kmacro-name-last-macro gives a name to the last defined
          repeat macro until error (M-0 C-x e) = my/repeat-macro-until-error | register store C-x C-k x r (kmacro-to-register) | call C-x r j r
 Packages: [p]: list packages | M-x package-install
 Tests: ERT [t]ests associated with init files (my/launch-tests)
-Other hydras: [A]ppearance, [F]onts, [T]hemes, [H]elp & documentation, [M]ode-dependent (C-c d), [P]roject (C-c p h), [W]indows or Linux (C-c w), [I]=professional, [S]hells
+Other hydras: [A]ppearance, [F]onts, [T]hemes, [H]elp & documentation, [M]ode-dependent (C-c d), [P]roject (C-c p h), pe[R]sonal directories, [W]indows or Linux (C-c w), [I]=professional, [S]hells
 Undo : C-j to cut undo chain?
 "
    ("d" #'my/open-downloads-directory-in-dired) ; ?
@@ -66,6 +85,7 @@ Undo : C-j to cut undo chain?
    ("I" #'hydra-professional/body)
    ("M" #'context-hydra-launcher)
    ("P" #'hydra-project/body)
+   ("R" #'my/personal-directories-hydra)
    ("S" #'hydra-shells/body)
    ("T" #'my/generate-personal-theme-buffer)
    ("W" (cond ((fboundp 'hydra-windows-executables/body) (hydra-windows-executables/body))

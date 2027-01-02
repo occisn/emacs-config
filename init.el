@@ -556,6 +556,13 @@ Presents the results as a dired buffer.
  (defvar *ongoing-directory* nil "Path to work-in-progress directory.")
  (defvar *temp-directory* nil "Path to temp directory.")
  ;; note: it also exists built-in 'temporary-file-directory'
+ (defvar *my-init--personal-directories*
+   '(("h" "Home (dummy)" "~/")
+     ("c" "Emacs directory (dummy)" "~/.emacs.d/"))
+   "Directories proposed by the personal hydra (C-c g R).
+List of (KEY NAME DIRECTORY); no percent sign in NAME.
+This default value is a dummy one: the real list is set with setq in
+personal--directories-and-files-and-constants.el (not in git).")
  (defvar *F12-temp-file* nil "Path to F12 temp org file.")
  ;; whatever the context (perso or pro), we define both F10 files
  ;; in order to be able to switch:
